@@ -1,4 +1,5 @@
-﻿using System.Net.Http.Json;
+﻿using System.Net;
+using System.Net.Http.Json;
 using TtoT_Blazor.Models;
 
 namespace TtoT_Blazor.Services;
@@ -15,7 +16,25 @@ public class HttpItemService : IItemService
     public async Task<List<ItemDto>> GetAllAsync()
     {
         List<ItemDto>? items = await client.GetFromJsonAsync<List<ItemDto>>("items");
-        return items;
+        return items ?? new List<ItemDto>();
+    }
+
+    public async Task<ItemDto?> GetByIdAsync(int id)
+    {
+        HttpResponseMessage response = await client.GetAsync($"items/{id}");
+
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            string content = await response.Content.ReadAsStringAsync();
+            throw new Exception(content);
+        }
+
+        return await response.Content.ReadFromJsonAsync<ItemDto>();
     }
 
     public async Task<string?> CreateAsync(CreateItemDto item)
