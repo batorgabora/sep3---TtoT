@@ -1,4 +1,6 @@
 ﻿@inherits LayoutComponentBase
+@using TtoT_Blazor.Services
+@inject SimpleAuthProvider AuthProvider
 
 <div class="page">
     <div class="sidebar">
@@ -21,3 +23,13 @@
     <a href="." class="reload">reload</a>
     <span class="dismiss">🗙</span>
 </div>
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await AuthProvider.RestoreAsync();
+        }
+    }
+}

@@ -6,6 +6,10 @@ public interface IItemLogic
 {
     Task<List<ItemDto>> GetAllAsync();
     Task<ItemDto?> GetByIdAsync(int id);
+<<<<<<< HEAD
     Task<ItemDto> CreateAsync(CreateItemDto item);
     Task<ItemDto> UpdateAsync(int id, UpdateItemDto item, int currentUserId);
+=======
+    Task<ItemDto> CreateAsync(CreateItemDto request);
+>>>>>>> origin/main
 }

@@ -7,5 +7,5 @@ public interface IItemService
     Task<List<ItemDto>> GetAllAsync();
     Task<ItemDto?> GetByIdAsync(int id);
     Task<string?> CreateAsync(CreateItemDto item);
-    Task<string?> UpdateAsync(int id, UpdateItemDto item, int currentUserId);
+    Task<string?> UpdateAsync(int id, UpdateItemDto item);
 }

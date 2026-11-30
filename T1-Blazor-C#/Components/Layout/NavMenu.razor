@@ -60,9 +60,9 @@
 </div>
 
 @code {
-    private void Logout()
+    private async Task Logout()
     {
-        AuthProvider.Logout();
+        await AuthProvider.LogoutAsync();
         NavigationManager.NavigateTo("/login");
     }
 }

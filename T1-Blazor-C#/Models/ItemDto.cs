@@ -11,4 +11,5 @@ public class ItemDto
     public decimal? Latitude { get; set; }
     public decimal? Longitude { get; set; }
     public int UploaderId { get; set; }
+    public string? UploaderUsername { get; set; }
 }

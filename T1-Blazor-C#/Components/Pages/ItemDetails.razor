@@ -1,0 +1,139 @@
+@page "/items/{Id:int}"
+@implements IAsyncDisposable
+@using System.Globalization
+@using TtoT_Blazor.Models
+@using TtoT_Blazor.Services
+@inject IItemService ItemService
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JS
+
+<PageTitle>@(item?.Name ?? "item")</PageTitle>
+
+<div class="page-header">
+    <h3>@(item?.Name ?? "item")</h3>
+    <button class="btn-main" @onclick='() => NavigationManager.NavigateTo("/items")'>back to items</button>
+</div>
+
+@if (errorMessage != null)
+{
+    <p class="validation-message">@errorMessage</p>
+}
+else if (loading)
+{
+    <p>loading...</p>
+}
+else if (item == null)
+{
+    <p>item not found.</p>
+}
+else
+{
+    <div class="item-detail-layout">
+        <dl class="item-details">
+            <dt>description</dt>
+            <dd class="item-description">@(string.IsNullOrWhiteSpace(item.Description) ? "no description" : item.Description)</dd>
+
+            <dt>category</dt>
+            <dd>#@item.CategoryId</dd>
+
+            <dt>uploaded</dt>
+            <dd>@item.UploadDate.ToString("yyyy-MM-dd")</dd>
+
+            <dt>location</dt>
+            <dd>@(string.IsNullOrWhiteSpace(item.Location) ? "unknown" : item.Location)</dd>
+
+            <dt>coordinates</dt>
+            <dd>
+                @if (item.Latitude is decimal lat && item.Longitude is decimal lon)
+                {
+                    <span>@FormatCoord(lat), @FormatCoord(lon)</span>
+                }
+                else
+                {
+                    <span>not set</span>
+                }
+            </dd>
+
+            <dt>uploader</dt>
+            <dd>user #@item.UploaderId</dd>
+
+            <dt>item id</dt>
+            <dd>@item.Id</dd>
+        </dl>
+
+        <aside class="item-map">
+            @if (item.Latitude is decimal mapLat && item.Longitude is decimal mapLon)
+            {
+                <div id="@MapElementId" class="item-map-view ttot-map-dark"></div>
+                <a class="item-map-link" href="@MapUrl(mapLat, mapLon)" target="_blank" rel="noopener">open larger map</a>
+            }
+            else
+            {
+                <div class="item-map-empty">no location set</div>
+            }
+        </aside>
+    </div>
+}
+
+@code {
+    private const string MapElementId = "item-map";
+
+    [Parameter]
+    public int Id { get; set; }
+
+    private ItemDto? item;
+    private string? errorMessage;
+    private bool loading = true;
+    private bool mapNeedsInit;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        loading = true;
+        errorMessage = null;
+        item = null;
+        mapNeedsInit = false;
+
+        try
+        {
+            item = await ItemService.GetByIdAsync(Id);
+            mapNeedsInit = item != null && item.Latitude != null && item.Longitude != null;
+        }
+        catch (Exception e)
+        {
+            errorMessage = e.Message;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!mapNeedsInit || item == null || item.Latitude == null || item.Longitude == null)
+        {
+            return;
+        }
+
+        mapNeedsInit = false;
+        await JS.InvokeVoidAsync("ttotMap.initItem", MapElementId, (double)item.Latitude.Value, (double)item.Longitude.Value);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { await JS.InvokeVoidAsync("ttotMap.dispose", MapElementId); }
+        catch (JSDisconnectedException) { }
+    }
+
+    private static string FormatCoord(decimal value)
+    {
+        return value.ToString("0.######", CultureInfo.InvariantCulture);
+    }
+
+    private static string MapUrl(decimal lat, decimal lon)
+    {
+        string la = FormatCoord(lat);
+        string lo = FormatCoord(lon);
+        return $"https://www.openstreetmap.org/?mlat={la}&mlon={lo}#map=17/{la}/{lo}";
+    }
+}

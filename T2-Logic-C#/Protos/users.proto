@@ -8,11 +8,16 @@ package ttot;
 
 service UserService {
   rpc GetUserByUsername (GetUserByUsernameRequest) returns (UserMessage);
+  rpc GetUserById (GetUserByIdRequest) returns (UserMessage);
   rpc CreateUser (CreateUserRequest) returns (UserMessage);
 }
 
 message GetUserByUsernameRequest {
   string username = 1;
+}
+
+message GetUserByIdRequest {
+  int32 id = 1;
 }
 
 message CreateUserRequest {

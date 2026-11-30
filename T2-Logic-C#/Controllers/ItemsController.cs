@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TtoT_Logic_Server.Dtos;
 using TtoT_Logic_Server.Logic;
@@ -37,8 +38,15 @@ public class ItemsController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize]
     public async Task<ActionResult<ItemDto>> Create([FromBody] CreateItemDto request)
     {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out int userId))
+        {
+            return Unauthorized();
+        }
+        request.UploaderId = userId;
+
         try
         {
             ItemDto item = await itemLogic.CreateAsync(request);
@@ -51,17 +59,17 @@ public class ItemsController : ControllerBase
     }
 
     [HttpPut("{id:int}")]
+    [Authorize]
     public async Task<ActionResult<ItemDto>> Update(int id, [FromBody] UpdateItemDto request)
     {
-        int? currentUserId = GetCurrentUserId();
-        if (currentUserId == null)
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out int userId))
         {
-            return Unauthorized("you must be logged in to edit an item");
+            return Unauthorized();
         }
 
         try
         {
-            ItemDto item = await itemLogic.UpdateAsync(id, request, currentUserId.Value);
+            ItemDto item = await itemLogic.UpdateAsync(id, request, userId);
             return Ok(item);
         }
         catch (KeyNotFoundException e)
@@ -76,16 +84,5 @@ public class ItemsController : ControllerBase
         {
             return BadRequest(e.Message);
         }
-    }
-
-    private int? GetCurrentUserId()
-    {
-        // with JWT: the user id comes from the token
-        string? value = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-
-        // TEMPORARY until JWT is in: fall back to the X-User-Id header sent by Blazor. delete this line then
-        value ??= Request.Headers["X-User-Id"].FirstOrDefault();
-
-        return int.TryParse(value, out int userId) ? userId : null;
     }
 }

@@ -21,6 +21,11 @@ public class UserService
     return userRepository.findByUsername(username);
   }
 
+  public Optional<User> getById(int id)
+  {
+    return userRepository.findById(id);
+  }
+
   public Optional<User> register(String username, String password)
   {
     if (userRepository.existsByUsername(username))

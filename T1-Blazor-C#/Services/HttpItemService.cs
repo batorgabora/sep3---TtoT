@@ -41,6 +41,10 @@ public class HttpItemService : IItemService
     {
         HttpResponseMessage httpResponse = await client.PostAsJsonAsync("items", item);
 
+        if (httpResponse.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            return "your login has expired, please log in again";
+        }
         if (!httpResponse.IsSuccessStatusCode)
         {
             return await httpResponse.Content.ReadAsStringAsync();
@@ -49,20 +53,17 @@ public class HttpItemService : IItemService
         return null;
     }
 
-    public async Task<string?> UpdateAsync(int id, UpdateItemDto item, int currentUserId)
+    public async Task<string?> UpdateAsync(int id, UpdateItemDto item)
     {
-        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Put, $"items/{id}");
-        request.Content = JsonContent.Create(item);
+        HttpResponseMessage httpResponse = await client.PutAsJsonAsync($"items/{id}", item);
 
-        // TEMPORARY until JWT is in: tells the server who is editing.
-        // remove this header and the currentUserId parameter once tokens are sent automatically
-        request.Headers.Add("X-User-Id", currentUserId.ToString());
-
-        HttpResponseMessage response = await client.SendAsync(request);
-
-        if (!response.IsSuccessStatusCode)
+        if (httpResponse.StatusCode == HttpStatusCode.Unauthorized)
         {
-            return await response.Content.ReadAsStringAsync();
+            return "your login has expired, please log in again";
+        }
+        if (!httpResponse.IsSuccessStatusCode)
+        {
+            return await httpResponse.Content.ReadAsStringAsync();
         }
 
         return null;

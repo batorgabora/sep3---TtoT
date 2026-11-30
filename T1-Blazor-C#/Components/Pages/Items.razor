@@ -1,4 +1,4 @@
-@page "/items"
+﻿@page "/items"
 @using TtoT_Blazor.Models
 @using TtoT_Blazor.Services
 @inject IItemService ItemService
@@ -13,46 +13,48 @@
 
 @if (errorMessage != null)
 {
-<p class="validation-message">@errorMessage</p>
+    <p class="validation-message">@errorMessage</p>
 }
 else if (items == null)
 {
-<p>loading...</p>
+    <p>loading...</p>
 }
 else if (items.Count == 0)
 {
-<p>no items yet.</p>
+    <p>no items yet.</p>
 }
 else
 {
-<ul>
-    @foreach (ItemDto item in items)
-    {
-    <li>
-        <strong>@item.Name</strong>
-        @if (!string.IsNullOrEmpty(item.Location))
+    <ul class="item-list">
+        @foreach (ItemDto item in items)
         {
-        <span> · @item.Location</span>
+            <li>
+                <a class="item-row" href="items/@item.Id">
+                    <strong>@item.Name</strong>
+                    @if (!string.IsNullOrEmpty(item.Location))
+                    {
+                        <span> · @item.Location</span>
+                    }
+                    <span style="color: var(--text-subtle)"> · @item.UploadDate.ToString("yyyy-MM-dd")</span>
+                </a>
+            </li>
         }
-        <span style="color: var(--text-subtle)"> · @item.UploadDate.ToString("yyyy-MM-dd")</span>
-    </li>
-    }
-</ul>
+    </ul>
 }
 
 @code {
-private List<ItemDto>? items;
-private string? errorMessage;
+    private List<ItemDto>? items;
+    private string? errorMessage;
 
-protected override async Task OnInitializedAsync()
-{
-try
-{
-items = await ItemService.GetAllAsync();
-}
-catch (Exception e)
-{
-errorMessage = e.Message;
-}
-}
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            items = await ItemService.GetAllAsync();
+        }
+        catch (Exception e)
+        {
+            errorMessage = e.Message;
+        }
+    }
 }
