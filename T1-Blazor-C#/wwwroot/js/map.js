@@ -50,10 +50,21 @@ window.ttotMap = {
         this.maps[elementId] = map;
     },
 
-    enablePicker: function (elementId, dotnetRef) {
+    enablePicker: function (elementId, dotnetRef, startLat, startLng) {
         const map = this.maps[elementId];
         if (!map) return;
         let marker = null;
+
+        // optional: start with the pin already placed (used by the edit page)
+        if (startLat != null && startLng != null) {
+            marker = L.circleMarker([startLat, startLng], {
+                radius: 8,
+                weight: 2,
+                color: '#141615',
+                fillColor: '#e8dcc4',
+                fillOpacity: 1
+            }).addTo(map);
+        }
 
         map.on('click', function (e) {
             if (marker) marker.setLatLng(e.latlng);

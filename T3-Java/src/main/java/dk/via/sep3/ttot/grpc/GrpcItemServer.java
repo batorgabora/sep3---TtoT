@@ -12,8 +12,10 @@ import ttot.grpc.GetAllItemsRequest;
 import ttot.grpc.ItemList;
 import ttot.grpc.ItemMessage;
 import ttot.grpc.ItemServiceGrpc;
+import ttot.grpc.UpdateItemRequest;
 
 import java.util.List;
+import java.util.Optional;
 
 @GrpcService
 public class GrpcItemServer extends ItemServiceGrpc.ItemServiceImplBase
@@ -73,6 +75,38 @@ public class GrpcItemServer extends ItemServiceGrpc.ItemServiceImplBase
       LOG.error("CreateItem failed", e);
       responseObserver.onError(Status.INTERNAL
           .withDescription("could not create item: " + e.getMessage())
+          .withCause(e)
+          .asRuntimeException());
+    }
+  }
+
+  @Override
+  public void updateItem(UpdateItemRequest request, StreamObserver<ItemMessage> responseObserver)
+  {
+    try
+    {
+      Optional<Item> updated = itemService.update(request.getId(), request.getName(),
+          request.getDescription(), request.getCategoryId(), request.getLocation(),
+          request.getLatitude(), request.getLongitude());
+
+      if (updated.isEmpty())
+      {
+        LOG.info("UpdateItem: no item with id {}", request.getId());
+        responseObserver.onError(Status.NOT_FOUND
+            .withDescription("item with id " + request.getId() + " not found")
+            .asRuntimeException());
+        return;
+      }
+
+      responseObserver.onNext(ItemMapper.toProto(updated.get()));
+      LOG.info("UpdateItem: updated {}", updated.get());
+      responseObserver.onCompleted();
+    }
+    catch (Exception e)
+    {
+      LOG.error("UpdateItem failed", e);
+      responseObserver.onError(Status.INTERNAL
+          .withDescription("could not update item: " + e.getMessage())
           .withCause(e)
           .asRuntimeException());
     }

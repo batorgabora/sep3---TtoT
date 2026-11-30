@@ -57,4 +57,32 @@ public class ItemsController : ControllerBase
             return BadRequest(e.Message);
         }
     }
+
+    [HttpPut("{id:int}")]
+    [Authorize]
+    public async Task<ActionResult<ItemDto>> Update(int id, [FromBody] UpdateItemDto request)
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out int userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            ItemDto item = await itemLogic.UpdateAsync(id, request, userId);
+            return Ok(item);
+        }
+        catch (KeyNotFoundException e)
+        {
+            return NotFound(e.Message);
+        }
+        catch (UnauthorizedAccessException e)
+        {
+            return StatusCode(403, e.Message);
+        }
+        catch (ArgumentException e)
+        {
+            return BadRequest(e.Message);
+        }
+    }
 }

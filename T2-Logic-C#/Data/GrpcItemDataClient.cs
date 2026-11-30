@@ -1,4 +1,5 @@
 using System.Globalization;
+using Grpc.Core;
 using TtoT_Logic_Server.Dtos;
 using TtoT_Logic_Server.Grpc;
 using TtoT_Logic_Server.Models;
@@ -41,6 +42,33 @@ public class GrpcItemDataClient : IItemDataClient
         ItemDto created = ToDto(reply);
         await AddUploaderNamesAsync(new List<ItemDto> { created });
         return created;
+    }
+
+    public async Task<ItemDto> UpdateAsync(int id, UpdateItemDto item)
+    {
+        ItemMessage reply;
+
+        try
+        {
+            reply = await client.UpdateItemAsync(new UpdateItemRequest
+            {
+                Id = id,
+                Name = item.Name,
+                Description = item.Description ?? "",
+                CategoryId = item.CategoryId,
+                Location = item.Location ?? "",
+                Latitude = (double)(item.Latitude ?? 0),
+                Longitude = (double)(item.Longitude ?? 0)
+            });
+        }
+        catch (RpcException e) when (e.StatusCode == StatusCode.NotFound)
+        {
+            throw new KeyNotFoundException($"item with id {id} not found");
+        }
+
+        ItemDto updated = ToDto(reply);
+        await AddUploaderNamesAsync(new List<ItemDto> { updated });
+        return updated;
     }
 
     private async Task AddUploaderNamesAsync(List<ItemDto> items)

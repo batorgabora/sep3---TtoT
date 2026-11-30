@@ -1,0 +1,280 @@
+@page "/items/{Id:int}/edit"
+@using TtoT_Blazor.Models
+@using TtoT_Blazor.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
+@implements IAsyncDisposable
+@inject IItemService ItemService
+@inject SimpleAuthProvider AuthProvider
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JS
+
+<PageTitle>edit item</PageTitle>
+
+<h3>edit item</h3>
+
+@if (loading)
+{
+    <p>loading...</p>
+}
+else if (needsLogin)
+{
+    <div class="t2t-form">
+        <p class="login-banner">
+            log in to edit your items
+            <a href="@LoginUrl">log in</a>
+        </p>
+    </div>
+}
+else if (loadError != null)
+{
+    <p class="validation-message">@loadError</p>
+    <button class="btn-quiet" @onclick='() => NavigationManager.NavigateTo("/items")'>back to items</button>
+}
+else
+{
+    <div class="t2t-form">
+        <div class="form-row">
+            <label for="name">name:</label>
+            <input id="name" type="text" @bind="item.Name" placeholder="beep boop"/>
+        </div>
+
+        <div class="form-row">
+            <label for="description">description:</label>
+            <input id="description" type="text" @bind="item.Description" placeholder="some beeps some boops"/>
+        </div>
+
+        <div class="form-row">
+            <label for="category">category:</label>
+            <select id="category" @bind="item.CategoryId">
+                <option value="0">-- pick a category --</option>
+                @foreach (var c in Categories.All)
+                {
+                    <option value="@c.Key">@c.Value</option>
+                }
+            </select>
+        </div>
+
+        <div class="form-row">
+            <label for="location">location:</label>
+            <input id="location" type="text" @bind="item.Location" placeholder="horsens, by the station"/>
+        </div>
+
+        <div class="form-row">
+            <label>map:</label>
+            <div id="@MapElementId" class="map-picker ttot-map-dark"></div>
+            <span class="hint">click the map to move the pin</span>
+        </div>
+
+        <div class="form-row">
+            <label for="latitude">latitude:</label>
+            <input id="latitude" type="number" step="any" @bind="item.Latitude" placeholder="55.861"/>
+        </div>
+
+        <div class="form-row">
+            <label for="longitude">longitude:</label>
+            <input id="longitude" type="number" step="any" @bind="item.Longitude" placeholder="9.850"/>
+        </div>
+
+        <div class="form-actions">
+            <button class="btn-main" @onclick="SaveAsync" disabled="@saving">@(saving ? "saving..." : "save changes")</button>
+            <button class="btn-quiet" @onclick="Cancel">cancel</button>
+        </div>
+
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <p class="validation-message form-error">@errorMessage</p>
+        }
+    </div>
+}
+
+@code {
+    private const string MapElementId = "edit-map";
+
+    [Parameter]
+    public int Id { get; set; }
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthState { get; set; }
+
+    private UpdateItemDto item = new();
+    private bool loading = true;
+    private bool needsLogin;
+    private bool saving;
+    private string? loadError;
+    private string? errorMessage;
+    private int? loadedId;
+    private bool mapNeedsInit;
+    private DotNetObjectReference<EditItem>? selfRef;
+
+    private string LoginUrl => $"/login?returnUrl={Uri.EscapeDataString($"/items/{Id}/edit")}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        int? userId = await GetCurrentUserIdAsync();
+
+        if (userId == null)
+        {
+            // the saved login is restored right after the first render, so wait for that before asking to log in
+            loadedId = null;
+            needsLogin = AuthProvider.HasRestored;
+            loading = !AuthProvider.HasRestored;
+            return;
+        }
+
+        needsLogin = false;
+
+        if (loadedId == Id)
+        {
+            return;
+        }
+
+        loading = true;
+        loadError = null;
+        errorMessage = null;
+
+        try
+        {
+            ItemDto? existing = await ItemService.GetByIdAsync(Id);
+            if (existing == null)
+            {
+                loadError = "item not found";
+                return;
+            }
+            if (existing.UploaderId != userId)
+            {
+                loadError = "you can only edit your own items";
+                return;
+            }
+
+            item = new UpdateItemDto
+            {
+                Name = existing.Name,
+                Description = existing.Description,
+                CategoryId = existing.CategoryId,
+                Location = existing.Location,
+                Latitude = existing.Latitude,
+                Longitude = existing.Longitude
+            };
+
+            loadedId = Id;
+            mapNeedsInit = true;
+        }
+        catch (Exception e)
+        {
+            loadError = e.Message;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!mapNeedsInit)
+        {
+            return;
+        }
+
+        mapNeedsInit = false;
+
+        bool hasPin = item.Latitude != null && item.Longitude != null;
+        double lat = hasPin ? (double)item.Latitude.GetValueOrDefault() : 55.861;
+        double lng = hasPin ? (double)item.Longitude.GetValueOrDefault() : 9.850;
+        double? startLat = hasPin ? lat : null;
+        double? startLng = hasPin ? lng : null;
+
+        await JS.InvokeVoidAsync("ttotMap.initPicker", MapElementId, lat, lng, hasPin ? 16 : 13);
+
+        selfRef ??= DotNetObjectReference.Create(this);
+        await JS.InvokeVoidAsync("ttotMap.enablePicker", MapElementId, selfRef, startLat, startLng);
+    }
+
+    [JSInvokable]
+    public void OnMapClicked(double lat, double lng)
+    {
+        item.Latitude = (decimal)Math.Round(lat, 6);
+        item.Longitude = (decimal)Math.Round(lng, 6);
+        StateHasChanged();
+    }
+
+    private async Task SaveAsync()
+    {
+        errorMessage = null;
+
+        if (await GetCurrentUserIdAsync() == null)
+        {
+            errorMessage = "you must be logged in to edit an item";
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(item.Name))
+        {
+            errorMessage = "name is required";
+            return;
+        }
+        if (item.CategoryId <= 0)
+        {
+            errorMessage = "pick a category";
+            return;
+        }
+        if (item.Latitude == null || item.Longitude == null)
+        {
+            errorMessage = "click the map to place the item";
+            return;
+        }
+        if (item.Latitude < -90 || item.Latitude > 90 || item.Longitude < -180 || item.Longitude > 180)
+        {
+            errorMessage = "latitude must be between -90 and 90, longitude between -180 and 180";
+            return;
+        }
+
+        saving = true;
+
+        try
+        {
+            string? error = await ItemService.UpdateAsync(Id, item);
+            if (error == null)
+            {
+                NavigationManager.NavigateTo($"/items/{Id}");
+            }
+            else
+            {
+                errorMessage = error;
+            }
+        }
+        catch (Exception e)
+        {
+            errorMessage = e.Message;
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private void Cancel()
+    {
+        NavigationManager.NavigateTo($"/items/{Id}");
+    }
+
+    private async Task<int?> GetCurrentUserIdAsync()
+    {
+        if (AuthState == null)
+        {
+            return null;
+        }
+
+        AuthenticationState state = await AuthState;
+        string? value = state.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        return int.TryParse(value, out int userId) ? userId : null;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { await JS.InvokeVoidAsync("ttotMap.dispose", MapElementId); }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
+        selfRef?.Dispose();
+    }
+}

@@ -1,6 +1,8 @@
 @page "/items/{Id:int}"
 @implements IAsyncDisposable
 @using System.Globalization
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
 @using TtoT_Blazor.Models
 @using TtoT_Blazor.Services
 @inject IItemService ItemService
@@ -11,7 +13,13 @@
 
 <div class="page-header">
     <h3>@(item?.Name ?? "item")</h3>
-    <button class="btn-main" @onclick='() => NavigationManager.NavigateTo("/items")'>back to items</button>
+    <div style="display: flex; gap: 0.75rem;">
+        @if (isOwner)
+        {
+            <button class="btn-main" @onclick="GoToEdit">edit item</button>
+        }
+        <button class="btn-quiet" @onclick='() => NavigationManager.NavigateTo("/items")'>back to items</button>
+    </div>
 </div>
 
 @if (errorMessage != null)
@@ -34,7 +42,7 @@ else
             <dd class="item-description">@(string.IsNullOrWhiteSpace(item.Description) ? "no description" : item.Description)</dd>
 
             <dt>category</dt>
-            <dd>#@item.CategoryId</dd>
+            <dd>@Categories.NameOf(item.CategoryId)</dd>
 
             <dt>uploaded</dt>
             <dd>@item.UploadDate.ToString("yyyy-MM-dd")</dd>
@@ -55,7 +63,7 @@ else
             </dd>
 
             <dt>uploader</dt>
-            <dd>user #@item.UploaderId</dd>
+            <dd>@(string.IsNullOrWhiteSpace(item.UploaderUsername) ? $"user #{item.UploaderId}" : item.UploaderUsername)</dd>
 
             <dt>item id</dt>
             <dd>@item.Id</dd>
@@ -81,31 +89,44 @@ else
     [Parameter]
     public int Id { get; set; }
 
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthState { get; set; }
+
     private ItemDto? item;
     private string? errorMessage;
     private bool loading = true;
     private bool mapNeedsInit;
+    private bool isOwner;
+    private int? loadedId;
 
     protected override async Task OnParametersSetAsync()
     {
-        loading = true;
-        errorMessage = null;
-        item = null;
-        mapNeedsInit = false;
+        // only reload the item when the id changes, not when the login state changes
+        if (loadedId != Id)
+        {
+            loadedId = Id;
+            loading = true;
+            errorMessage = null;
+            item = null;
+            mapNeedsInit = false;
 
-        try
-        {
-            item = await ItemService.GetByIdAsync(Id);
-            mapNeedsInit = item != null && item.Latitude != null && item.Longitude != null;
+            try
+            {
+                item = await ItemService.GetByIdAsync(Id);
+                mapNeedsInit = item != null && item.Latitude != null && item.Longitude != null;
+            }
+            catch (Exception e)
+            {
+                errorMessage = e.Message;
+            }
+            finally
+            {
+                loading = false;
+            }
         }
-        catch (Exception e)
-        {
-            errorMessage = e.Message;
-        }
-        finally
-        {
-            loading = false;
-        }
+
+        int? userId = await GetCurrentUserIdAsync();
+        isOwner = item != null && userId == item.UploaderId;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -119,10 +140,28 @@ else
         await JS.InvokeVoidAsync("ttotMap.initItem", MapElementId, (double)item.Latitude.Value, (double)item.Longitude.Value);
     }
 
+    private void GoToEdit()
+    {
+        NavigationManager.NavigateTo($"/items/{Id}/edit");
+    }
+
+    private async Task<int?> GetCurrentUserIdAsync()
+    {
+        if (AuthState == null)
+        {
+            return null;
+        }
+
+        AuthenticationState state = await AuthState;
+        string? value = state.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        return int.TryParse(value, out int userId) ? userId : null;
+    }
+
     public async ValueTask DisposeAsync()
     {
         try { await JS.InvokeVoidAsync("ttotMap.dispose", MapElementId); }
         catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
     }
 
     private static string FormatCoord(decimal value)

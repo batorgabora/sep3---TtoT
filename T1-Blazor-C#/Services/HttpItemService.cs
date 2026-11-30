@@ -52,4 +52,20 @@ public class HttpItemService : IItemService
 
         return null;
     }
+
+    public async Task<string?> UpdateAsync(int id, UpdateItemDto item)
+    {
+        HttpResponseMessage httpResponse = await client.PutAsJsonAsync($"items/{id}", item);
+
+        if (httpResponse.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            return "your login has expired, please log in again";
+        }
+        if (!httpResponse.IsSuccessStatusCode)
+        {
+            return await httpResponse.Content.ReadAsStringAsync();
+        }
+
+        return null;
+    }
 }

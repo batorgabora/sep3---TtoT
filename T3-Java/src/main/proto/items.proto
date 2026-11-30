@@ -9,6 +9,7 @@ package ttot;
 service ItemService {
   rpc GetAllItems (GetAllItemsRequest) returns (ItemList);
   rpc CreateItem (CreateItemRequest) returns (ItemMessage);
+  rpc UpdateItem (UpdateItemRequest) returns (ItemMessage);
 }
 
 message GetAllItemsRequest {
@@ -22,6 +23,16 @@ message CreateItemRequest {
   double latitude = 5;
   double longitude = 6;
   int32 uploader_id = 7;
+}
+
+message UpdateItemRequest {
+  int32 id = 1;
+  string name = 2;
+  string description = 3;
+  int32 category_id = 4;
+  string location = 5;
+  double latitude = 6;
+  double longitude = 7;
 }
 
 message ItemMessage {
