@@ -1,4 +1,5 @@
 using System.Globalization;
+using Grpc.Core;
 using TtoT_Logic_Server.Dtos;
 using TtoT_Logic_Server.Grpc;
 
@@ -34,6 +35,29 @@ public class GrpcItemDataClient : IItemDataClient
         });
 
         return ToDto(reply);
+    }
+
+    public async Task<ItemDto> UpdateAsync(int id, UpdateItemDto item)
+    {
+        try
+        {
+            ItemMessage reply = await client.UpdateItemAsync(new UpdateItemRequest
+            {
+                Id = id,
+                Name = item.Name,
+                Description = item.Description ?? "",
+                CategoryId = item.CategoryId,
+                Location = item.Location ?? "",
+                Latitude = (double)(item.Latitude ?? 0),
+                Longitude = (double)(item.Longitude ?? 0)
+            });
+
+            return ToDto(reply);
+        }
+        catch (RpcException e) when (e.StatusCode == StatusCode.NotFound)
+        {
+            throw new KeyNotFoundException($"item with id {id} not found");
+        }
     }
 
     private static ItemDto ToDto(ItemMessage m)

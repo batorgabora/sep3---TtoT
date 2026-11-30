@@ -1,0 +1,185 @@
+@page "/items/{Id:int}/edit"
+@using TtoT_Blazor.Models
+@using TtoT_Blazor.Services
+@inject IItemService ItemService
+@inject SimpleAuthProvider AuthProvider
+@inject NavigationManager NavigationManager
+
+<PageTitle>edit item</PageTitle>
+
+<h3>edit item</h3>
+
+@if (loading)
+{
+    <p>loading...</p>
+}
+else if (loadError != null)
+{
+    <p class="validation-message">@loadError</p>
+    <button class="btn-quiet" @onclick='() => NavigationManager.NavigateTo("/items")'>back to items</button>
+}
+else
+{
+    <div class="t2t-form">
+        <div class="form-row">
+            <label for="name">name:</label>
+            <input id="name" type="text" @bind="item.Name" placeholder="beep boop" />
+        </div>
+
+        <div class="form-row">
+            <label for="description">description:</label>
+            <input id="description" type="text" @bind="item.Description" placeholder="some beeps some boops" />
+        </div>
+
+        <div class="form-row">
+            <label for="category">category id:</label>
+            <input id="category" type="number" min="1" @bind="item.CategoryId" />
+            <span class="hint">a number from the category table, for now</span>
+        </div>
+
+        <div class="form-row">
+            <label for="location">location:</label>
+            <input id="location" type="text" @bind="item.Location" placeholder="horsens, by the station" />
+        </div>
+
+        <div class="form-row">
+            <label for="latitude">latitude:</label>
+            <input id="latitude" type="number" step="any" @bind="item.Latitude" placeholder="55.861" />
+            <span class="hint">decimal degrees, between -90 and 90</span>
+        </div>
+
+        <div class="form-row">
+            <label for="longitude">longitude:</label>
+            <input id="longitude" type="number" step="any" @bind="item.Longitude" placeholder="9.850" />
+            <span class="hint">decimal degrees, between -180 and 180</span>
+        </div>
+
+        <div class="form-actions">
+            <button class="btn-main" @onclick="SaveAsync" disabled="@saving">@(saving ? "saving..." : "save changes")</button>
+            <button class="btn-quiet" @onclick="Cancel">cancel</button>
+        </div>
+
+        @if (!string.IsNullOrEmpty(errorMessage))
+        {
+            <p class="validation-message form-error">@errorMessage</p>
+        }
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private UpdateItemDto item = new();
+    private bool loading = true;
+    private bool saving;
+    private string? loadError;
+    private string? errorMessage;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        loading = true;
+        loadError = null;
+        errorMessage = null;
+
+        try
+        {
+            int? userId = AuthProvider.GetCurrentUserId();
+            if (userId == null)
+            {
+                loadError = "you must be logged in to edit an item";
+                return;
+            }
+
+            ItemDto? existing = await ItemService.GetByIdAsync(Id);
+            if (existing == null)
+            {
+                loadError = "item not found";
+                return;
+            }
+            if (existing.UploaderId != userId)
+            {
+                loadError = "you can only edit your own items";
+                return;
+            }
+
+            item = new UpdateItemDto
+            {
+                Name = existing.Name,
+                Description = existing.Description,
+                CategoryId = existing.CategoryId,
+                Location = existing.Location,
+                Latitude = existing.Latitude,
+                Longitude = existing.Longitude
+            };
+        }
+        catch (Exception e)
+        {
+            loadError = e.Message;
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        errorMessage = null;
+
+        int? userId = AuthProvider.GetCurrentUserId();
+        if (userId == null)
+        {
+            errorMessage = "you must be logged in to edit an item";
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(item.Name))
+        {
+            errorMessage = "name is required";
+            return;
+        }
+        if (item.CategoryId <= 0)
+        {
+            errorMessage = "category id must be 1 or higher";
+            return;
+        }
+        if (item.Latitude == null || item.Longitude == null)
+        {
+            errorMessage = "latitude and longitude are required";
+            return;
+        }
+        if (item.Latitude < -90 || item.Latitude > 90 || item.Longitude < -180 || item.Longitude > 180)
+        {
+            errorMessage = "latitude must be between -90 and 90, longitude between -180 and 180";
+            return;
+        }
+
+        saving = true;
+
+        try
+        {
+            string? error = await ItemService.UpdateAsync(Id, item, userId.Value);
+            if (error == null)
+            {
+                NavigationManager.NavigateTo($"/items/{Id}");
+            }
+            else
+            {
+                errorMessage = error;
+            }
+        }
+        catch (Exception e)
+        {
+            errorMessage = e.Message;
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private void Cancel()
+    {
+        NavigationManager.NavigateTo($"/items/{Id}");
+    }
+}

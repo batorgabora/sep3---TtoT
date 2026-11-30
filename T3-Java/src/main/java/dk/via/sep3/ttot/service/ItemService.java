@@ -1,3 +1,4 @@
+///Spring service layer, which sits between the gRPC class and the repository.
 package dk.via.sep3.ttot.service;
 
 import dk.via.sep3.ttot.model.Item;
@@ -35,6 +36,26 @@ public class ItemService
       item.setUploadDate(LocalDate.now());
     }
     return itemRepository.save(item);
+  }
+
+  public Optional<Item> update(int id, String name, String description, Integer categoryId,
+      String location, Double latitude, Double longitude)
+  {
+    Optional<Item> found = itemRepository.findById(id);
+    if (found.isEmpty())
+    {
+      return Optional.empty();
+    }
+
+    Item item = found.get();
+    item.setName(name);
+    item.setDescription(description);
+    item.setCategoryId(categoryId);
+    item.setLocation(location);
+    item.setLatitude(latitude);
+    item.setLongitude(longitude);
+
+    return Optional.of(itemRepository.save(item));
   }
 
   public void delete(int id)

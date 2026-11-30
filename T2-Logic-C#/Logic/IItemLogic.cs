@@ -5,5 +5,7 @@ namespace TtoT_Logic_Server.Logic;
 public interface IItemLogic
 {
     Task<List<ItemDto>> GetAllAsync();
+    Task<ItemDto?> GetByIdAsync(int id);
     Task<ItemDto> CreateAsync(CreateItemDto item);
+    Task<ItemDto> UpdateAsync(int id, UpdateItemDto item, int currentUserId);
 }
