@@ -12,4 +12,8 @@
     <None Include="wwwroot\resources\poster-viewer.png" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="wwwroot\resources\team\" />
+  </ItemGroup>
+
 </Project>

@@ -1,7 +1,10 @@
 ﻿@using TtoT_Blazor.Services
 @using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Routing
+@implements IDisposable
 @inject SimpleAuthProvider AuthProvider
 @inject NavigationManager NavigationManager
+@inject SelectedItemState SelectedItem
 
 <div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
@@ -16,7 +19,7 @@
     <nav class="nav flex-column">
 
         <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+            <NavLink class="nav-link" href="home">
                 <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span>
                 home
             </NavLink>
@@ -28,10 +31,20 @@
                 items
             </NavLink>
         </div>
-        
-        <!-- the map button in nav bar -->
+
+        @if (ShowSelectedItem)
+        {
+            <!-- the open item, only while you're on its page -->
+            <div class="nav-item px-3 nav-subitem">
+                <NavLink class="nav-link" href="@($"items/{SelectedItem.ItemId}")" title="@SelectedItem.ItemName">
+                    <span class="nav-subitem-name">@SelectedItem.ItemName</span>
+                </NavLink>
+            </div>
+        }
+
+        <!-- the map button in nav bar, the map is also the start page -->
         <div class="nav-item px-3">
-            <NavLink class="nav-link" href="map">
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
                 <span class="bi bi-geo-alt-fill-nav-menu" aria-hidden="true"></span>
                 map
             </NavLink>
@@ -60,9 +73,50 @@
 </div>
 
 @code {
+    protected override void OnInitialized()
+    {
+        NavigationManager.LocationChanged += OnLocationChanged;
+        SelectedItem.Changed += OnSelectedItemChanged;
+    }
+
+    // show the item only while the address is /items/{id} or something under it, like /items/{id}/edit
+    private bool ShowSelectedItem
+    {
+        get
+        {
+            if (SelectedItem.ItemId == null)
+            {
+                return false;
+            }
+
+            string path = NavigationManager.ToBaseRelativePath(NavigationManager.Uri)
+                .Split('?', '#')[0]
+                .TrimEnd('/');
+            string itemPath = $"items/{SelectedItem.ItemId}";
+
+            return path == itemPath || path.StartsWith(itemPath + "/");
+        }
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void OnSelectedItemChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
     private async Task Logout()
     {
         await AuthProvider.LogoutAsync();
         NavigationManager.NavigateTo("/login");
+    }
+
+    public void Dispose()
+    {
+        NavigationManager.LocationChanged -= OnLocationChanged;
+        SelectedItem.Changed -= OnSelectedItemChanged;
     }
 }

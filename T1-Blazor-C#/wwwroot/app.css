@@ -270,6 +270,79 @@ h1, h2, h3, h4 {
     }
 }
 
+
+/* ---------- home: about us + team ---------- */
+
+.about,
+.team {
+    margin-top: 3rem;
+    max-width: 62rem;
+}
+
+.about h2,
+.team h2 {
+    font-style: italic;
+    margin-bottom: 1rem;
+}
+
+.about p {
+    line-height: 1.6;
+    color: var(--text-secondary);
+}
+
+.team-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2rem;
+}
+
+.team-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+.team-photo {
+    width: 160px;
+    height: 160px;
+    object-fit: cover;
+    border-radius: 50%;
+    border: 1px solid var(--border-subtle);
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.team-card h3 {
+    margin: 1rem 0 0.25rem;
+    font-style: italic;
+}
+
+.team-role {
+    margin: 0 0 0.75rem;
+    color: var(--muted-gold);
+    font-size: 0.9em;
+}
+
+.team-glaze {
+    margin: 0;
+    line-height: 1.5;
+    color: var(--text-subtle);
+}
+
+@media (max-width: 900px) {
+    .team-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.home-banner {
+    display: block;
+    width: 100%;
+    height: 20vh;
+    object-fit: cover;
+    object-position: center;
+}
+
 /* ============================================================
    LIGHT MODE (toggle "light-mode" class on <body> to activate)
    ============================================================ */

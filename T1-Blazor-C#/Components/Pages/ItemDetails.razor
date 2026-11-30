@@ -6,6 +6,7 @@
 @using TtoT_Blazor.Models
 @using TtoT_Blazor.Services
 @inject IItemService ItemService
+@inject SelectedItemState SelectedItem
 @inject NavigationManager NavigationManager
 @inject IJSRuntime JS
 
@@ -114,6 +115,11 @@ else
             {
                 item = await ItemService.GetByIdAsync(Id);
                 mapNeedsInit = item != null && item.Latitude != null && item.Longitude != null;
+
+                if (item != null)
+                {
+                    SelectedItem.Set(item.Id, item.Name);
+                }
             }
             catch (Exception e)
             {
