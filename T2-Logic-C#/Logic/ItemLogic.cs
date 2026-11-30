@@ -19,6 +19,18 @@ public class ItemLogic : IItemLogic
         return items.OrderByDescending(item => item.UploadDate).ToList();
     }
 
+    public async Task<ItemDto?> GetByIdAsync(int id)
+    {
+        if (id <= 0)
+        {
+            return null;
+        }
+
+        List<ItemDto> items = await dataClient.GetAllAsync();
+
+        return items.FirstOrDefault(item => item.Id == id);
+    }
+
     public async Task<ItemDto> CreateAsync(CreateItemDto item)
     {
         if (string.IsNullOrWhiteSpace(item.Name))

@@ -24,6 +24,19 @@ public class ItemsController : ControllerBase
         return Ok(items);
     }
 
+    [HttpGet("{id:int}")]
+    public async Task<ActionResult<ItemDto>> GetById(int id)
+    {
+        ItemDto? item = await itemLogic.GetByIdAsync(id);
+
+        if (item == null)
+        {
+            return NotFound($"item with id {id} not found");
+        }
+
+        return Ok(item);
+    }
+
     [HttpPost]
     [Authorize]
     public async Task<ActionResult<ItemDto>> Create([FromBody] CreateItemDto request)
