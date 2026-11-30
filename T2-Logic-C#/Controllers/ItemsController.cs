@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TtoT_Logic_Server.Dtos;
 using TtoT_Logic_Server.Logic;
@@ -23,8 +25,15 @@ public class ItemsController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize]
     public async Task<ActionResult<ItemDto>> Create([FromBody] CreateItemDto request)
     {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out int userId))
+        {
+            return Unauthorized();
+        }
+        request.UploaderId = userId;
+
         try
         {
             ItemDto item = await itemLogic.CreateAsync(request);

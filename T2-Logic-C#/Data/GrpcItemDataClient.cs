@@ -1,23 +1,28 @@
 using System.Globalization;
 using TtoT_Logic_Server.Dtos;
 using TtoT_Logic_Server.Grpc;
+using TtoT_Logic_Server.Models;
 
 namespace TtoT_Logic_Server.Data;
 
 public class GrpcItemDataClient : IItemDataClient
 {
     private readonly ItemService.ItemServiceClient client;
+    private readonly IUserDataClient userDataClient;
 
-    public GrpcItemDataClient(ItemService.ItemServiceClient client)
+    public GrpcItemDataClient(ItemService.ItemServiceClient client, IUserDataClient userDataClient)
     {
         this.client = client;
+        this.userDataClient = userDataClient;
     }
 
     public async Task<List<ItemDto>> GetAllAsync()
     {
         ItemList reply = await client.GetAllItemsAsync(new GetAllItemsRequest());
 
-        return reply.Items.Select(ToDto).ToList();
+        List<ItemDto> items = reply.Items.Select(ToDto).ToList();
+        await AddUploaderNamesAsync(items);
+        return items;
     }
 
     public async Task<ItemDto> CreateAsync(CreateItemDto item)
@@ -33,7 +38,25 @@ public class GrpcItemDataClient : IItemDataClient
             UploaderId = item.UploaderId
         });
 
-        return ToDto(reply);
+        ItemDto created = ToDto(reply);
+        await AddUploaderNamesAsync(new List<ItemDto> { created });
+        return created;
+    }
+
+    private async Task AddUploaderNamesAsync(List<ItemDto> items)
+    {
+        Dictionary<int, string?> names = new();
+
+        foreach (int id in items.Select(i => i.UploaderId).Where(id => id > 0).Distinct())
+        {
+            User? user = await userDataClient.GetByIdAsync(id);
+            names[id] = user?.UserName;
+        }
+
+        foreach (ItemDto item in items)
+        {
+            item.UploaderUsername = names.GetValueOrDefault(item.UploaderId);
+        }
     }
 
     private static ItemDto ToDto(ItemMessage m)

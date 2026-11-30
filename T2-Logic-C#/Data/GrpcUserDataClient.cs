@@ -32,6 +32,24 @@ public class GrpcUserDataClient : IUserDataClient
         }
     }
 
+    public async Task<User?> GetByIdAsync(int id)
+    {
+        try
+        {
+            UserMessage reply = await client.GetUserByIdAsync(new GetUserByIdRequest { Id = id });
+
+            return new User
+            {
+                Id = reply.Id,
+                UserName = reply.Username
+            };
+        }
+        catch (RpcException e) when (e.StatusCode == StatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
     public async Task<User?> CreateAsync(string userName, string password)
     {
         try

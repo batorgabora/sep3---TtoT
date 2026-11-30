@@ -42,7 +42,8 @@ public class ItemController
   })
   public List<ItemDto> getAll()
   {
-    return itemService.getAll().stream().map(ItemController::toDto).toList();
+    return itemService.getAll().stream().map(
+        ItemController::toDto).toList();
   }
 
   @GetMapping("/{id}")

@@ -22,6 +22,10 @@ public class HttpItemService : IItemService
     {
         HttpResponseMessage httpResponse = await client.PostAsJsonAsync("items", item);
 
+        if (httpResponse.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            return "your login has expired, please log in again";
+        }
         if (!httpResponse.IsSuccessStatusCode)
         {
             return await httpResponse.Content.ReadAsStringAsync();
