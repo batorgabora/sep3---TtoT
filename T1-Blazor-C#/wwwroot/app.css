@@ -270,6 +270,20 @@ h1, h2, h3, h4 {
     }
 }
 
+/* hover info box on the dark maps */
+.ttot-map-dark .leaflet-tooltip {
+    background: #1c1f1e;
+    color: #d8d0c0;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 4px;
+    box-shadow: none;
+    padding: 0.4rem 0.6rem;
+}
+
+.ttot-map-dark .leaflet-tooltip-top::before {
+    border-top-color: #1c1f1e;
+}
+
 
 /* ---------- home: about us + team ---------- */
 

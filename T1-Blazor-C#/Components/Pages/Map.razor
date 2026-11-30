@@ -5,6 +5,7 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 @inject IItemService ItemService
+@inject NavigationManager NavigationManager
 
 <!-- same as other pages but displays the linked map instead -->
 <PageTitle>map</PageTitle>
@@ -19,6 +20,7 @@
 
 @code {
     private string? errorMessage;
+    private DotNetObjectReference<Map>? selfRef;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -35,6 +37,7 @@
                 .Where(i => i.Latitude != null && i.Longitude != null)
                 .Select(i => new
                 {
+                    id = i.Id,
                     name = i.Name,
                     location = i.Location,
                     category = Categories.NameOf(i.CategoryId),
@@ -43,7 +46,8 @@
                 })
                 .ToList();
 
-            await JS.InvokeVoidAsync("ttotMap.addMarkers", "ttot-map", pins);
+            selfRef = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("ttotMap.addMarkers", "ttot-map", pins, selfRef);
         }
         catch (JSDisconnectedException) { }
         catch (Exception e)
@@ -53,9 +57,17 @@
         }
     }
 
+    [JSInvokable]
+    public void OnPinClicked(int id)
+    {
+        NavigationManager.NavigateTo($"/items/{id}");
+    }
+
     public async ValueTask DisposeAsync()
     {
         try { await JS.InvokeVoidAsync("ttotMap.dispose", "ttot-map"); }
         catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
+        selfRef?.Dispose();
     }
 }
