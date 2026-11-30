@@ -9,21 +9,28 @@ namespace TtoT_Logic_Server.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly IAuthLogic authLogic;
+    private readonly ITokenService tokenService;
 
-    public AuthController(IAuthLogic authLogic)
+    public AuthController(IAuthLogic authLogic, ITokenService tokenService)
     {
         this.authLogic = authLogic;
+        this.tokenService = tokenService;
     }
 
     [HttpPost("login")]
-    public async Task<ActionResult<UserDto>> Login([FromBody] LoginRequestDto request)
+    public async Task<ActionResult<LoginResponseDto>> Login([FromBody] LoginRequestDto request)
     {
         UserDto? user = await authLogic.LoginAsync(request);
         if (user == null)
         {
             return Unauthorized("invalid username or password");
         }
-        return Ok(user);
+        return Ok(new LoginResponseDto
+        {
+            Id = user.Id,
+            UserName = user.UserName,
+            Token = tokenService.CreateToken(user)
+        });
     }
 
     [HttpPost("register")]

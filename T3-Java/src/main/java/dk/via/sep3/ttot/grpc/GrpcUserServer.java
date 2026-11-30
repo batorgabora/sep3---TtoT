@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.grpc.server.service.GrpcService;
 import ttot.grpc.CreateUserRequest;
+import ttot.grpc.GetUserByIdRequest;
 import ttot.grpc.GetUserByUsernameRequest;
 import ttot.grpc.UserMessage;
 import ttot.grpc.UserServiceGrpc;
@@ -50,6 +51,37 @@ public class GrpcUserServer extends UserServiceGrpc.UserServiceImplBase
       LOG.error("GetUserByUsername failed", e);
       responseObserver.onError(Status.INTERNAL
           .withDescription("User didn't load,skill issue lol: " + e.getMessage())
+          .withCause(e)
+          .asRuntimeException());
+    }
+  }
+
+  @Override
+  public void getUserById(GetUserByIdRequest request, StreamObserver<UserMessage> responseObserver)
+  {
+    try
+    {
+      Optional<User> user = userService.getById(request.getId());
+
+      if (user.isEmpty())
+      {
+        responseObserver.onError(Status.NOT_FOUND
+            .withDescription("no user with id " + request.getId())
+            .asRuntimeException());
+        return;
+      }
+
+      responseObserver.onNext(UserMessage.newBuilder()
+          .setId(user.get().getId())
+          .setUsername(user.get().getUsername())
+          .build());
+      responseObserver.onCompleted();
+    }
+    catch (Exception e)
+    {
+      LOG.error("GetUserById failed", e);
+      responseObserver.onError(Status.INTERNAL
+          .withDescription("could not load user: " + e.getMessage())
           .withCause(e)
           .asRuntimeException());
     }

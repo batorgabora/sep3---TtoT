@@ -1,26 +1,60 @@
 ﻿@page "/map"
+@using TtoT_Blazor.Models
+@using TtoT_Blazor.Services
 @implements IAsyncDisposable
 @inject IJSRuntime JS
+@inject IItemService ItemService
 
 <!-- same as other pages but displays the linked map instead -->
 <PageTitle>map</PageTitle>
 <h3>la mapa</h3>
 
-<div id="ttot-map" class="ttot-map-dark" style="height: 75vh; width: 90%;"></div>
+@if (errorMessage != null)
+{
+    <p class="validation-message">@errorMessage</p>
+}
+
+<div id="ttot-map" style="height: 75vh; width: 90%;"></div>
 
 @code {
+    private string? errorMessage;
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
+        if (!firstRender) return;
+
+        //set it to our horsens hoods, can be modified later
+        await JS.InvokeVoidAsync("ttotMap.init", "ttot-map", 55.861, 9.850, 13);
+
+        try
         {
-            //set it to our horsens hoods, can be modified later
-            await JS.InvokeVoidAsync("ttotMap.init", "ttot-map", 55.861, 9.850, 13);
+            List<ItemDto> items = await ItemService.GetAllAsync();
+
+            var pins = items
+                .Where(i => i.Latitude != null && i.Longitude != null)
+                .Select(i => new
+                {
+                    name = i.Name,
+                    location = i.Location,
+                    category = Categories.NameOf(i.CategoryId),
+                    lat = (double)i.Latitude!.Value,
+                    lng = (double)i.Longitude!.Value
+                })
+                .ToList();
+
+            await JS.InvokeVoidAsync("ttotMap.addMarkers", "ttot-map", pins);
+        }
+        catch (JSDisconnectedException) { }
+        catch (Exception e)
+        {
+            errorMessage = e.Message;
+            StateHasChanged();
         }
     }
 
     public async ValueTask DisposeAsync()
     {
         try { await JS.InvokeVoidAsync("ttotMap.dispose", "ttot-map"); }
-        catch (JSDisconnectedException) { } 
+        catch (JSDisconnectedException) { }
     }
 }

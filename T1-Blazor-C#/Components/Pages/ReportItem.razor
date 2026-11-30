@@ -1,50 +1,75 @@
 @page "/items/report"
 @using TtoT_Blazor.Models
 @using TtoT_Blazor.Services
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
+@implements IAsyncDisposable
 @inject IItemService ItemService
 @inject SimpleAuthProvider AuthProvider
 @inject NavigationManager NavigationManager
+@inject IJSRuntime JS
 
 <PageTitle>report item</PageTitle>
 
 <h3>report item</h3>
 
 <div class="t2t-form">
-    <div class="form-row">
-        <label for="name">name:</label>
-        <input id="name" type="text" @bind="item.Name" placeholder="beep boop" />
-    </div>
+    @if (!isLoggedIn && AuthProvider.HasRestored)
+    {
+        <p class="login-banner">
+            log in first hoe
+            <a href="/login?returnUrl=%2Fitems%2Freport">log in</a>
+        </p>
+    }
 
-    <div class="form-row">
-        <label for="description">description:</label>
-        <input id="description" type="text" @bind="item.Description" placeholder="some beeps some boops" />
-    </div>
+    <fieldset disabled="@(!isLoggedIn)">
+        <div class="form-row">
+            <label for="name">name:</label>
+            <input id="name" type="text" @bind="item.Name" placeholder="beep boop"/>
+        </div>
 
-    <div class="form-row">
-        <label for="category">category id:</label>
-        <input id="category" type="number" min="1" @bind="item.CategoryId" />
-        <span class="hint">a number from the category table, for now</span>
-    </div>
+        <div class="form-row">
+            <label for="description">description:</label>
+            <input id="description" type="text" @bind="item.Description" placeholder="some beeps some boops"/>
+        </div>
 
-    <div class="form-row">
-        <label for="location">location:</label>
-        <input id="location" type="text" @bind="item.Location" placeholder="horsens, by the station" />
-    </div>
+        <div class="form-row">
+            <label for="category">category:</label>
+            <select id="category" @bind="item.CategoryId">
+                <option value="0">-- options n shi --</option>
+                @foreach (var c in Categories.All)
+                {
+                    <option value="@c.Key">@c.Value</option>
+                }
+            </select>
+        </div>
 
-    <div class="form-row">
-        <label for="latitude">latitude:</label>
-        <input id="latitude" type="number" step="any" @bind="item.Latitude" placeholder="55.861" />
-        <span class="hint">decimal degrees, between -90 and 90</span>
-    </div>
+        <div class="form-row">
+            <label for="location">location:</label>
+            <input id="location" type="text" @bind="item.Location" placeholder="horsens, by the station"/>
+        </div>
 
-    <div class="form-row">
-        <label for="longitude">longitude:</label>
-        <input id="longitude" type="number" step="any" @bind="item.Longitude" placeholder="9.850" />
-        <span class="hint">decimal degrees, between -180 and 180</span>
-    </div>
+        <div class="form-row">
+            <label> clickidy clack:</label>
+            <div id="report-map" class="map-picker ttot-map-dark"></div>
+            <span class="hint">pick yo bum ass crib</span>
+        </div>
+
+        <div class="form-row">
+            <label for="latitude">latitude:</label>
+            <input id="latitude" type="number" step="any" @bind="item.Latitude" placeholder="55.861"/>
+            <span class="hint">don't worry ur pretty lil head about this</span>
+        </div>
+
+        <div class="form-row">
+            <label for="longitude">longitude:</label>
+            <input id="longitude" type="number" step="any" @bind="item.Longitude" placeholder="9.850"/>
+            <span class="hint">don't worry ur pretty lil head about this either</span>
+        </div>
+    </fieldset>
 
     <div class="form-actions">
-        <button class="btn-main" @onclick="ReportAsync">report item</button>
+        <button class="btn-main" disabled="@(!isLoggedIn)" @onclick="ReportAsync">report item</button>
         <button class="btn-quiet" @onclick='() => NavigationManager.NavigateTo("/items")'>cancel</button>
     </div>
 
@@ -55,17 +80,58 @@
 </div>
 
 @code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
     private CreateItemDto item = new();
     private string? errorMessage;
+    private bool isLoggedIn;
+
+    private DotNetObjectReference<ReportItem>? selfRef;
+    private bool mapReady;
+    private bool pickerOn;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (AuthState != null)
+        {
+            var state = await AuthState;
+            isLoggedIn = state.User.Identity?.IsAuthenticated == true;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await JS.InvokeVoidAsync("ttotMap.initPicker", "report-map", 55.861, 9.850, 13);
+            mapReady = true;
+        }
+
+        if (mapReady && isLoggedIn && !pickerOn)
+        {
+            pickerOn = true;
+            selfRef = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("ttotMap.enablePicker", "report-map", selfRef);
+        }
+    }
+
+    [JSInvokable]
+    public void OnMapClicked(double lat, double lng)
+    {
+        if (!isLoggedIn) return;
+        item.Latitude = (decimal)Math.Round(lat, 6);
+        item.Longitude = (decimal)Math.Round(lng, 6);
+        StateHasChanged();
+    }
 
     private async Task ReportAsync()
     {
         errorMessage = null;
 
-        int? userId = AuthProvider.GetCurrentUserId();
-        if (userId == null)
+        AuthenticationState state = await AuthState!;
+        if (!int.TryParse(state.User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out int userId))
         {
-            errorMessage = "you must be logged in to report an item";
+            errorMessage = "js log in dawg, we don't know you like that";
             return;
         }
         if (string.IsNullOrWhiteSpace(item.Name))
@@ -75,21 +141,21 @@
         }
         if (item.CategoryId <= 0)
         {
-            errorMessage = "category id must be 1 or higher";
+            errorMessage = "pick a category";
             return;
         }
         if (item.Latitude == null || item.Longitude == null)
         {
-            errorMessage = "latitude and longitude are required";
+            errorMessage = "click the damm map we need cords";
             return;
         }
         if (item.Latitude < -90 || item.Latitude > 90 || item.Longitude < -180 || item.Longitude > 180)
         {
-            errorMessage = "latitude must be between -90 and 90, longitude between -180 and 180";
+            errorMessage = "i prolly fucked sum up if ur seeing this";
             return;
         }
 
-        item.UploaderId = userId.Value;
+        item.UploaderId = userId;
 
         try
         {
@@ -107,5 +173,12 @@
         {
             errorMessage = e.Message;
         }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { await JS.InvokeVoidAsync("ttotMap.dispose", "report-map"); }
+        catch (JSDisconnectedException) { }
+        selfRef?.Dispose();
     }
 }
