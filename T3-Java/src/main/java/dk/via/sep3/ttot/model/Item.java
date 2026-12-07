@@ -7,6 +7,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import java.time.Instant;
 import java.time.LocalDate;
 
 @Entity
@@ -32,6 +33,9 @@ public class Item
 
   @Column(name = "uploader_id")
   private Integer uploaderId;
+
+  @Column(name = "gone_at")
+  private Instant goneAt;
 
   protected Item()
   {
@@ -67,6 +71,8 @@ public class Item
   public void setLongitude(Double longitude) { this.longitude = longitude; }
   public Integer getUploaderId() { return uploaderId; }
   public void setUploaderId(Integer uploaderId) { this.uploaderId = uploaderId; }
+  public Instant getGoneAt() { return goneAt; }
+  public void setGoneAt(Instant goneAt) { this.goneAt = goneAt; }
 
   @Override
   public String toString()
@@ -74,6 +80,6 @@ public class Item
     return "Item{id=" + id + ", name='" + name + "', categoryId=" + categoryId
         + ", uploadDate=" + uploadDate + ", location='" + location
         + "', latitude=" + latitude + ", longitude=" + longitude
-        + ", uploaderId=" + uploaderId + "}";
+        + ", uploaderId=" + uploaderId + ", goneAt=" + goneAt + "}";
   }
 }

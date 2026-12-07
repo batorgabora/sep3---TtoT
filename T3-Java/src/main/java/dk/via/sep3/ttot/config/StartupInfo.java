@@ -23,9 +23,9 @@ public class StartupInfo
     String grpcPort = environment.getProperty("spring.grpc.server.port", "9090");
 
     System.out.println();
-    System.out.println("Swagger UI:   http://localhost:" + httpPort + "/swagger-ui/index.html");
-    System.out.println("OpenAPI docs: http://localhost:" + httpPort + "/v3/api-docs");
-    System.out.println("gRPC server:  localhost:" + grpcPort);
+    System.out.println("Swagger:   http://localhost:" + httpPort + "/swagger-ui/index.html");
+    System.out.println("OpenAPI: http://localhost:" + httpPort + "/v3/api-docs");
+    System.out.println("gRPC:  localhost:" + grpcPort);
     System.out.println();
   }
 }

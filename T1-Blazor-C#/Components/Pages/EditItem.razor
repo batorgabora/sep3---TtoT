@@ -6,6 +6,7 @@
 @implements IAsyncDisposable
 @inject IItemService ItemService
 @inject SimpleAuthProvider AuthProvider
+@inject SelectedItemState SelectedItem
 @inject NavigationManager NavigationManager
 @inject IJSRuntime JS
 
@@ -21,7 +22,7 @@ else if (needsLogin)
 {
     <div class="t2t-form">
         <p class="login-banner">
-            log in to edit your items
+            log in cuh
             <a href="@LoginUrl">log in</a>
         </p>
     </div>
@@ -63,7 +64,7 @@ else
         <div class="form-row">
             <label>map:</label>
             <div id="@MapElementId" class="map-picker ttot-map-dark"></div>
-            <span class="hint">click the map to move the pin</span>
+            <span class="hint">click again to move pin</span>
         </div>
 
         <div class="form-row">
@@ -79,6 +80,7 @@ else
         <div class="form-actions">
             <button class="btn-main" @onclick="SaveAsync" disabled="@saving">@(saving ? "saving..." : "save changes")</button>
             <button class="btn-quiet" @onclick="Cancel">cancel</button>
+            <button class="btn-danger push-right" @onclick="() => showDeleteConfirm = true" disabled="@(saving || deleting)">delete item</button>
         </div>
 
         @if (!string.IsNullOrEmpty(errorMessage))
@@ -86,9 +88,20 @@ else
             <p class="validation-message form-error">@errorMessage</p>
         }
     </div>
+
+    <ConfirmDialog Visible="showDeleteConfirm"
+                   Busy="deleting"
+                   Title="u sure cuh?"
+                   Message="@DeleteMessage"
+                   ConfirmText="delete"
+                   BusyText="deleting..."
+                   OnConfirm="DeleteAsync"
+                   OnCancel="() => showDeleteConfirm = false" />
 }
 
 @code {
+    private string DeleteMessage => $"u double sure cuh? yo precious {item.Name} gon be gone";
+
     private const string MapElementId = "edit-map";
 
     [Parameter]
@@ -101,6 +114,8 @@ else
     private bool loading = true;
     private bool needsLogin;
     private bool saving;
+    private bool deleting;
+    private bool showDeleteConfirm;
     private string? loadError;
     private string? errorMessage;
     private int? loadedId;
@@ -138,12 +153,12 @@ else
             ItemDto? existing = await ItemService.GetByIdAsync(Id);
             if (existing == null)
             {
-                loadError = "item not found";
+                loadError = "item ain't real, all in yo head";
                 return;
             }
             if (existing.UploaderId != userId)
             {
-                loadError = "you can only edit your own items";
+                loadError = "nuh uh, can't do that to other ppls items";
                 return;
             }
 
@@ -205,7 +220,7 @@ else
 
         if (await GetCurrentUserIdAsync() == null)
         {
-            errorMessage = "you must be logged in to edit an item";
+            errorMessage = "omfg js log in alr";
             return;
         }
         if (string.IsNullOrWhiteSpace(item.Name))
@@ -220,12 +235,12 @@ else
         }
         if (item.Latitude == null || item.Longitude == null)
         {
-            errorMessage = "click the map to place the item";
+            errorMessage = "click on the map gng";
             return;
         }
         if (item.Latitude < -90 || item.Latitude > 90 || item.Longitude < -180 || item.Longitude > 180)
         {
-            errorMessage = "latitude must be between -90 and 90, longitude between -180 and 180";
+            errorMessage = "u done fuh'd up them cords, idk how this really shouldn't be possible, js try again";
             return;
         }
 
@@ -251,6 +266,31 @@ else
         {
             saving = false;
         }
+    }
+
+    private async Task DeleteAsync()
+    {
+        deleting = true;
+        errorMessage = null;
+
+        try
+        {
+            string? error = await ItemService.DeleteAsync(Id);
+            if (error == null)
+            {
+                SelectedItem.Clear();
+                NavigationManager.NavigateTo("/items");
+                return;
+            }
+            errorMessage = error;
+        }
+        catch (Exception e)
+        {
+            errorMessage = e.Message;
+        }
+
+        deleting = false;
+        showDeleteConfirm = false;
     }
 
     private void Cancel()

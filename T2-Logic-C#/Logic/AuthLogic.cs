@@ -37,11 +37,11 @@ public class AuthLogic : IAuthLogic
     {
         if (string.IsNullOrWhiteSpace(request.UserName))
         {
-            throw new ArgumentException("username is required");
+            throw new ArgumentException("needs username");
         }
         if (string.IsNullOrEmpty(request.Password))
         {
-            throw new ArgumentException("password is required");
+            throw new ArgumentException("needs password");
         }
         if (request.Password != request.ConfirmPassword)
         {
@@ -51,7 +51,7 @@ public class AuthLogic : IAuthLogic
         User? user = await dataClient.CreateAsync(request.UserName.Trim(), request.Password);
         if (user == null)
         {
-            throw new InvalidOperationException("username is already taken");
+            throw new InvalidOperationException("be original with the username");
         }
 
         return new UserDto

@@ -19,6 +19,48 @@ public class ItemLogic : IItemLogic
         return items.OrderByDescending(item => item.UploadDate).ToList();
     }
 
+    private static readonly string[] AllowedSorts = { "newest", "oldest", "name", "closest" };
+
+    public async Task<ItemPageDto> GetPageAsync(ItemQueryDto query)
+    {
+        query.Page = Math.Max(1, query.Page);
+        query.PageSize = Math.Clamp(query.PageSize, 1, 100);
+        query.Search = string.IsNullOrWhiteSpace(query.Search) ? null : query.Search.Trim();
+        query.Sort = AllowedSorts.Contains(query.Sort) ? query.Sort : "newest";
+
+        if (query.CategoryId <= 0) query.CategoryId = null;
+        if (query.UploaderId <= 0) query.UploaderId = null;
+
+        if (query.DateFrom != null && query.DateTo != null && query.DateFrom > query.DateTo)
+        {
+            throw new ArgumentException("range is backwards, start date before end date dumbo");
+        }
+
+        if ((query.NearLat == null) != (query.NearLng == null))
+        {
+            throw new ArgumentException("nearLat and nearLng must be given together");
+        }
+        if (query.NearLat is < -90 or > 90 || query.NearLng is < -180 or > 180)
+        {
+            throw new ArgumentException("location is out of range");
+        }
+        if (query.RadiusKm is <= 0)
+        {
+            throw new ArgumentException("radius must be positive");
+        }
+
+        return await dataClient.GetPageAsync(query);
+    }
+
+    public async Task<List<UploaderDto>> SearchUploadersAsync(string? query)
+    {
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            return new List<UploaderDto>();
+        }
+        return await dataClient.SearchUploadersAsync(query.Trim(), 8);
+    }
+
     public async Task<ItemDto?> GetByIdAsync(int id)
     {
         if (id <= 0)
@@ -26,16 +68,14 @@ public class ItemLogic : IItemLogic
             return null;
         }
 
-        List<ItemDto> items = await dataClient.GetAllAsync();
-
-        return items.FirstOrDefault(item => item.Id == id);
+        return await dataClient.GetByIdAsync(id);
     }
 
     public async Task<ItemDto> CreateAsync(CreateItemDto item)
     {
         if (item.UploaderId <= 0)
         {
-            throw new ArgumentException("you must be logged in to report an item");
+            throw new ArgumentException("gotta log in to roll with the big logs");
         }
 
         ValidateFields(item.Name, item.CategoryId, item.Latitude, item.Longitude);
@@ -61,6 +101,31 @@ public class ItemLogic : IItemLogic
 
         item.Name = item.Name.Trim();
         return await dataClient.UpdateAsync(id, item);
+    }
+
+    public async Task<ItemDto> SetGoneAsync(int id, bool gone)
+    {
+        if (id <= 0)
+        {
+            throw new KeyNotFoundException($"item with id {id} not found");
+        }
+        return await dataClient.SetGoneAsync(id, gone);
+    }
+
+    public async Task DeleteAsync(int id, int currentUserId)
+    {
+        ItemDto? existing = await GetByIdAsync(id);
+
+        if (existing == null)
+        {
+            throw new KeyNotFoundException($"item with id {id} not found");
+        }
+        if (existing.UploaderId != currentUserId)
+        {
+            throw new UnauthorizedAccessException("you can only delete your own items");
+        }
+
+        await dataClient.DeleteAsync(id);
     }
 
     private static void ValidateFields(string? name, int categoryId, decimal? latitude, decimal? longitude)

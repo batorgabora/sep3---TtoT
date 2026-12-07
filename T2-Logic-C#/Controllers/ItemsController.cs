@@ -24,6 +24,25 @@ public class ItemsController : ControllerBase
         return Ok(items);
     }
 
+    [HttpGet("page")]
+    public async Task<ActionResult<ItemPageDto>> GetPage([FromQuery] ItemQueryDto query)
+    {
+        try
+        {
+            return Ok(await itemLogic.GetPageAsync(query));
+        }
+        catch (ArgumentException e)
+        {
+            return BadRequest(e.Message);
+        }
+    }
+
+    [HttpGet("uploaders")]
+    public async Task<ActionResult<List<UploaderDto>>> SearchUploaders([FromQuery] string? search)
+    {
+        return Ok(await itemLogic.SearchUploadersAsync(search));
+    }
+
     [HttpGet("{id:int}")]
     public async Task<ActionResult<ItemDto>> GetById(int id)
     {
@@ -83,6 +102,50 @@ public class ItemsController : ControllerBase
         catch (ArgumentException e)
         {
             return BadRequest(e.Message);
+        }
+    }
+
+    [HttpPost("{id:int}/gone")]
+    [Authorize]
+    public Task<ActionResult<ItemDto>> MarkGone(int id) => SetGone(id, true);
+
+    [HttpDelete("{id:int}/gone")]
+    [Authorize]
+    public Task<ActionResult<ItemDto>> UnmarkGone(int id) => SetGone(id, false);
+
+    private async Task<ActionResult<ItemDto>> SetGone(int id, bool gone)
+    {
+        try
+        {
+            return Ok(await itemLogic.SetGoneAsync(id, gone));
+        }
+        catch (KeyNotFoundException e)
+        {
+            return NotFound(e.Message);
+        }
+    }
+
+    [HttpDelete("{id:int}")]
+    [Authorize]
+    public async Task<IActionResult> Delete(int id)
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out int userId))
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            await itemLogic.DeleteAsync(id, userId);
+            return NoContent();
+        }
+        catch (KeyNotFoundException e)
+        {
+            return NotFound(e.Message);
+        }
+        catch (UnauthorizedAccessException e)
+        {
+            return StatusCode(403, e.Message);
         }
     }
 }

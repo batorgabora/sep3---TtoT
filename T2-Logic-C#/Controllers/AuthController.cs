@@ -23,7 +23,7 @@ public class AuthController : ControllerBase
         UserDto? user = await authLogic.LoginAsync(request);
         if (user == null)
         {
-            return Unauthorized("invalid username or password");
+            return Unauthorized("wrong credentials");
         }
         return Ok(new LoginResponseDto
         {

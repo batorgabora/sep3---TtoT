@@ -14,10 +14,17 @@
 
 <div class="page-header">
     <h3>@(item?.Name ?? "item")</h3>
-    <div style="display: flex; gap: 0.75rem;">
+    <div class="item-actions">
+        @if (item != null && isLoggedIn)
+        {
+            <button class="btn-quiet" @onclick="ToggleGoneAsync" disabled="@busy">
+                @(item.IsGone ? "unmark as gone" : "mark as gone")
+            </button>
+        }
         @if (isOwner)
         {
-            <button class="btn-main" @onclick="GoToEdit">edit item</button>
+            <button class="btn-main" @onclick="GoToEdit" disabled="@busy">edit item</button>
+            <button class="btn-danger" @onclick="() => showDeleteConfirm = true" disabled="@busy">delete item</button>
         }
         <button class="btn-quiet" @onclick='() => NavigationManager.NavigateTo("/items")'>back to items</button>
     </div>
@@ -33,10 +40,21 @@ else if (loading)
 }
 else if (item == null)
 {
-    <p>item not found.</p>
+    <p>item is a figment of ur imagination</p>
 }
 else
 {
+    @if (actionError != null)
+    {
+        <p class="validation-message">@actionError</p>
+    }
+    @if (item.IsGone)
+    {
+        <p class="gone-banner">
+            Snitches said it ain't there no moe on @(item.GoneAt!.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm"))
+        </p>
+    }
+
     <div class="item-detail-layout">
         <dl class="item-details">
             <dt>description</dt>
@@ -78,13 +96,24 @@ else
             }
             else
             {
-                <div class="item-map-empty">no location set</div>
+                <div class="item-map-empty">where's the item? in Narnia? give it a location</div>
             }
         </aside>
     </div>
 }
 
+<ConfirmDialog Visible="showDeleteConfirm"
+               Busy="busy"
+               Title="u sure cuh?"
+               Message="@DeleteMessage"
+               ConfirmText="delete"
+               BusyText="deleting..."
+               OnConfirm="DeleteAsync"
+               OnCancel="() => showDeleteConfirm = false" />
+
 @code {
+    private string DeleteMessage => $"u double sure cuh? yo precious {item?.Name} gon be gone";
+
     private const string MapElementId = "item-map";
 
     [Parameter]
@@ -98,6 +127,10 @@ else
     private bool loading = true;
     private bool mapNeedsInit;
     private bool isOwner;
+    private bool isLoggedIn;
+    private bool busy;
+    private bool showDeleteConfirm;
+    private string? actionError;
     private int? loadedId;
 
     protected override async Task OnParametersSetAsync()
@@ -132,7 +165,62 @@ else
         }
 
         int? userId = await GetCurrentUserIdAsync();
+        isLoggedIn = userId != null;
         isOwner = item != null && userId == item.UploaderId;
+    }
+
+    private async Task ToggleGoneAsync()
+    {
+        if (item == null) return;
+        busy = true;
+        actionError = null;
+
+        try
+        {
+            var (updated, error) = await ItemService.SetGoneAsync(item.Id, !item.IsGone);
+            if (error != null)
+            {
+                actionError = error;
+            }
+            else if (updated != null)
+            {
+                item.GoneAt = updated.GoneAt;
+            }
+        }
+        catch (Exception e)
+        {
+            actionError = e.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (item == null) return;
+        busy = true;
+        actionError = null;
+
+        try
+        {
+            string? error = await ItemService.DeleteAsync(item.Id);
+            if (error == null)
+            {
+                SelectedItem.Clear();
+                NavigationManager.NavigateTo("/items");
+                return;
+            }
+            actionError = error;
+        }
+        catch (Exception e)
+        {
+            actionError = e.Message;
+        }
+
+        busy = false;
+        showDeleteConfirm = false;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
