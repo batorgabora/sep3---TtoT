@@ -1,8 +1,13 @@
-﻿@page "/items"
+@page "/items"
 @using TtoT_Blazor.Models
 @using TtoT_Blazor.Services
+@using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage
+@implements IAsyncDisposable
 @inject IItemService ItemService
 @inject NavigationManager NavigationManager
+@inject IJSRuntime JS
+@inject ProtectedLocalStorage Storage
+@inject SimpleAuthProvider AuthProvider
 
 <PageTitle>items</PageTitle>
 
@@ -11,50 +16,661 @@
     <button class="btn-main" @onclick='() => NavigationManager.NavigateTo("/items/report")'>report item</button>
 </div>
 
+<section class="filter-bar">
+    <div class="filter-row">
+        <input type="text" class="filter-search" placeholder="search items..."
+               @bind="searchText" @bind:event="oninput" @bind:after="DebouncedReloadAsync" />
+
+        <select class="filter-select" @bind="sortBy" @bind:after="ReloadAsync">
+            <option value="newest">newest first</option>
+            <option value="oldest">oldest first</option>
+            <option value="name">name a-z</option>
+            <option value="closest" disabled="@(!HasPin)">@(HasPin ? "closest first" : "closest first (set location)")</option>
+        </select>
+
+        <button class="filter-toggle @(showFilters ? "open" : "")" @onclick="ToggleFiltersAsync">
+            @(ActiveFilterCount > 0 ? $"filters ({ActiveFilterCount})" : "filters") @(showFilters ? "▴" : "▾")
+        </button>
+
+        @if (ActiveFilterCount > 0 || !string.IsNullOrWhiteSpace(searchText))
+        {
+            <button class="filter-clear" @onclick="ClearFiltersAsync">clear all</button>
+        }
+    </div>
+
+    @if (showFilters)
+    {
+        <div class="filter-panel">
+            <div class="filter-group">
+                <label for="f-date">upload date</label>
+                <select id="f-date" class="filter-select" @bind="datePreset" @bind:after="ReloadAsync">
+                    <option value="any">any time</option>
+                    <option value="today">today</option>
+                    <option value="week">last 7 days</option>
+                    <option value="month">last 30 days</option>
+                    <option value="year">last year</option>
+                    <option value="custom">custom range</option>
+                </select>
+                @if (datePreset == "custom")
+                {
+                    <div class="filter-daterange">
+                        <input type="date" @bind="dateFrom" @bind:after="ReloadAsync" />
+                        <span>to</span>
+                        <input type="date" @bind="dateTo" @bind:after="ReloadAsync" />
+                    </div>
+                }
+            </div>
+
+            <div class="filter-group">
+                <label for="f-cat">category</label>
+                <select id="f-cat" class="filter-select" @bind="categoryId" @bind:after="ReloadAsync">
+                    <option value="0">all categories</option>
+                    @foreach (var c in Categories.All)
+                    {
+                        <option value="@c.Key">@c.Value</option>
+                    }
+                </select>
+            </div>
+
+            <div class="filter-group">
+                <label for="f-user">posted by</label>
+                @if (selectedUser != null)
+                {
+                    <div class="filter-chip">
+                        <span>@selectedUser.UserName</span>
+                        <button title="remove" @onclick="ClearUserAsync">×</button>
+                    </div>
+                }
+                else
+                {
+                    <input id="f-user" type="text" class="filter-search" placeholder="search users..." autocomplete="off"
+                           disabled="@onlyMine"
+                           @bind="userQuery" @bind:event="oninput" @bind:after="SearchUsersDebouncedAsync" />
+                    @if (!string.IsNullOrWhiteSpace(userQuery) && userMatches != null)
+                    {
+                        <ul class="user-suggestions">
+                            @if (userMatches.Count == 0)
+                            {
+                                <li class="none">yo imaginary friend ain't real</li>
+                            }
+                            @foreach (UploaderDto u in userMatches)
+                            {
+                                <li><button @onclick="() => SelectUserAsync(u)">@u.UserName <span>(@u.ItemCount)</span></button></li>
+                            }
+                        </ul>
+                    }
+                }
+            </div>
+
+            <div class="filter-group">
+                <label>other</label>
+                <label class="filter-check">
+                    <input type="checkbox" @bind="onlyMine" @bind:after="ReloadAsync" disabled="@(currentUserId == null)" />
+                    @(currentUserId == null ? "only my items (log in)" : "only my items")
+                </label>
+            </div>
+
+            <div class="filter-group filter-group-wide">
+                <label class="filter-check">
+                    <input type="checkbox" @bind="useLocation" @bind:after="ReloadAsync" /> filter by distance from my location
+                </label>
+
+                @if (useLocation)
+                {
+                    <div class="filter-location-controls">
+                        <button class="filter-toggle" @onclick="UseMyLocationAsync">📍 use my location</button>
+                        <label for="f-radius">within <strong>@radiusKm km</strong></label>
+                        <input id="f-radius" type="range" min="1" max="100" step="1"
+                               @bind="radiusKm" @bind:event="oninput" @bind:after="OnRadiusChangedAsync" />
+                    </div>
+                    <div id="@MapId" class="filter-map ttot-map-dark"></div>
+                    <span class="hint">
+                        @(locationMessage ?? (HasPin
+                            ? $"your addy: {pinLat:0.0000}, {pinLng:0.0000} · move it if u want idc"
+                            : "js click the map"))
+                    </span>
+                }
+            </div>
+        </div>
+    }
+</section>
+
 @if (errorMessage != null)
 {
     <p class="validation-message">@errorMessage</p>
 }
-else if (items == null)
+else if (pageData == null)
 {
-    <p>loading...</p>
+    <p>hollon...</p>
 }
-else if (items.Count == 0)
+else if (pageData.TotalCount == 0)
 {
-    <p>no items yet.</p>
+    <p class="result-count">@(AnyFilterActive ? "no items matching yo picky requirements" : "nuthin here, make sum stuff up with the report button")</p>
 }
 else
 {
-    <ul class="item-list">
-        @foreach (ItemDto item in items)
+    int totalPages = TotalPages;
+    int first = (pageData.Page - 1) * PageSize + 1;
+
+    if (switchingPage)
+    {
+        <p class="result-count"><span class="loading-dot">cooking up page @currentPage…</span></p>
+        <ul class="item-list item-list-placeholder">
+            @for (int i = 0; i < Math.Min(PageSize, pageData.Items.Count); i++)
+            {
+                <li><span class="item-row">&nbsp;</span></li>
+            }
+        </ul>
+    }
+    else
+    {
+        <p class="result-count">
+            displaying @first–@(first + pageData.Items.Count - 1) out of @pageData.TotalCount items
+            @if (loading)
+            {
+                <span class="loading-dot"> · loading…</span>
+            }
+        </p>
+
+        <ul class="item-list @(loading ? "is-loading" : "")">
+        @foreach (ItemDto item in pageData.Items)
         {
-            <li>
+            double? distance = DistanceTo(item);
+            <li @key="item.Id" class="@(item.IsGone ? "is-gone" : null)">
                 <a class="item-row" href="items/@item.Id">
+                    @if (item.IsGone)
+                    {
+                        <span class="gone-tag">gone</span>
+                    }
                     <strong>@item.Name</strong>
                     @if (!string.IsNullOrEmpty(item.Location))
                     {
                         <span> · @item.Location</span>
                     }
                     <span style="color: var(--text-subtle)"> · @item.UploadDate.ToString("yyyy-MM-dd")</span>
+                    <span style="color: var(--text-subtle)"> · by @(item.UploaderUsername ?? $"user #{item.UploaderId}")</span>
+                    @if (distance != null)
+                    {
+                        <span style="color: var(--muted-gold)"> · @distance.Value.ToString("0.0") km</span>
+                    }
                 </a>
             </li>
         }
-    </ul>
+        </ul>
+    }
+
+    @if (totalPages > 1)
+    {
+        <nav class="pagination-bar" aria-label="item pages">
+            <button class="page-btn" disabled="@(currentPage == 1)" @onclick="() => GoToPageAsync(currentPage - 1)">‹ prev</button>
+            @foreach (int? p in PageWindow(totalPages))
+            {
+                if (p == null)
+                {
+                    <span class="page-ellipsis">…</span>
+                }
+                else
+                {
+                    int pageNum = p.Value;
+                    <button class="page-btn @(pageNum == currentPage ? "active" : "")"
+                            aria-current="@(pageNum == currentPage ? "page" : null)"
+                            @onclick="() => GoToPageAsync(pageNum)">@pageNum</button>
+                }
+            }
+            <button class="page-btn" disabled="@(currentPage == totalPages)" @onclick="() => GoToPageAsync(currentPage + 1)">next ›</button>
+        </nav>
+    }
 }
 
 @code {
-    private List<ItemDto>? items;
-    private string? errorMessage;
+    private const int PageSize = 15;
+    private const int DebounceMs = 300;
+    private const string MapId = "filter-map";
+    private const double DefaultLat = 55.861;
+    private const double DefaultLng = 9.850;
 
-    protected override async Task OnInitializedAsync()
+    [CascadingParameter] private Task<Microsoft.AspNetCore.Components.Authorization.AuthenticationState>? AuthState { get; set; }
+
+    private ItemPageDto? pageData;
+    private bool loading;
+    private bool switchingPage;
+    private string? errorMessage;
+    private int currentPage = 1;
+    private int? currentUserId;
+
+    private string searchText = "";
+    private string sortBy = "newest";
+    private bool showFilters;
+    private string datePreset = "any";
+    private DateOnly? dateFrom;
+    private DateOnly? dateTo;
+    private int categoryId;
+    private string userQuery = "";
+    private List<UploaderDto>? userMatches;
+    private UploaderDto? selectedUser;
+    private bool onlyMine;
+    private bool useLocation;
+    private double? pinLat;
+    private double? pinLng;
+    private int radiusKm = 10;
+    private string? locationMessage;
+
+    private CancellationTokenSource? loadCts;
+    private CancellationTokenSource? debounceCts;
+    private CancellationTokenSource? userSearchCts;
+
+    private bool mapInitialized;
+    private DotNetObjectReference<Items>? selfRef;
+
+    private bool HasPin => pinLat != null && pinLng != null;
+
+    private int TotalPages => pageData == null ? 1 : Math.Max(1, (int)Math.Ceiling(pageData.TotalCount / (double)PageSize));
+
+    private int ActiveFilterCount =>
+        (datePreset != "any" ? 1 : 0) +
+        (categoryId != 0 ? 1 : 0) +
+        (selectedUser != null ? 1 : 0) +
+        (onlyMine ? 1 : 0) +
+        (useLocation && HasPin ? 1 : 0);
+
+    private bool AnyFilterActive => ActiveFilterCount > 0 || !string.IsNullOrWhiteSpace(searchText);
+
+    private class GeoPoint { public double Lat { get; set; } public double Lng { get; set; } }
+
+    private const string FiltersStorageKey = "ttot-item-filters";
+    private bool filtersRestored;
+
+    private class SavedFilters
+    {
+        public string Search { get; set; } = "";
+        public string Sort { get; set; } = "newest";
+        public bool ShowFilters { get; set; }
+        public string DatePreset { get; set; } = "any";
+        public DateOnly? DateFrom { get; set; }
+        public DateOnly? DateTo { get; set; }
+        public int CategoryId { get; set; }
+        public int? SelectedUserId { get; set; }
+        public string? SelectedUserName { get; set; }
+        public bool OnlyMine { get; set; }
+        public bool UseLocation { get; set; }
+        public double? PinLat { get; set; }
+        public double? PinLng { get; set; }
+        public int RadiusKm { get; set; } = 10;
+        public int Page { get; set; } = 1;
+    }
+
+    private async Task RestoreFiltersAsync()
     {
         try
         {
-            items = await ItemService.GetAllAsync();
+            ProtectedBrowserStorageResult<SavedFilters> result = await Storage.GetAsync<SavedFilters>(FiltersStorageKey);
+            if (result.Success && result.Value != null)
+            {
+                SavedFilters f = result.Value;
+                searchText = f.Search ?? "";
+                sortBy = f.Sort ?? "newest";
+                showFilters = f.ShowFilters;
+                datePreset = f.DatePreset ?? "any";
+                dateFrom = f.DateFrom;
+                dateTo = f.DateTo;
+                categoryId = f.CategoryId;
+                selectedUser = f.SelectedUserId is int uid
+                    ? new UploaderDto { Id = uid, UserName = f.SelectedUserName ?? $"user #{uid}" }
+                    : null;
+                onlyMine = f.OnlyMine;
+                useLocation = f.UseLocation;
+                pinLat = f.PinLat;
+                pinLng = f.PinLng;
+                radiusKm = Math.Clamp(f.RadiusKm, 1, 100);
+                currentPage = Math.Max(1, f.Page);
+            }
         }
+        catch (Exception)
+        {
+            try { await Storage.DeleteAsync(FiltersStorageKey); } catch { }
+        }
+    }
+
+    private async Task SaveFiltersAsync()
+    {
+        if (!filtersRestored) return;
+        try
+        {
+            await Storage.SetAsync(FiltersStorageKey, new SavedFilters
+            {
+                Search = searchText,
+                Sort = sortBy,
+                ShowFilters = showFilters,
+                DatePreset = datePreset,
+                DateFrom = dateFrom,
+                DateTo = dateTo,
+                CategoryId = categoryId,
+                SelectedUserId = selectedUser?.Id,
+                SelectedUserName = selectedUser?.UserName,
+                OnlyMine = onlyMine,
+                UseLocation = useLocation,
+                PinLat = pinLat,
+                PinLng = pinLng,
+                RadiusKm = radiusKm,
+                Page = currentPage
+            });
+        }
+        catch (JSDisconnectedException) { }
+        catch (Exception) { }
+    }
+
+    private async Task ToggleFiltersAsync()
+    {
+        showFilters = !showFilters;
+        await SaveFiltersAsync();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (AuthState == null) return;
+        var user = (await AuthState).User;
+        string? idClaim = user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        int? previousUserId = currentUserId;
+        currentUserId = int.TryParse(idClaim, out int id) ? id : null;
+
+        if (!filtersRestored) return;
+
+        if (currentUserId == null && onlyMine && AuthProvider.HasRestored)
+        {
+            onlyMine = false;
+            await ReloadAsync();
+        }
+        else if (onlyMine && currentUserId != previousUserId)
+        {
+            await ReloadAsync();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await RestoreFiltersAsync();
+
+            if (onlyMine)
+            {
+                await AuthProvider.RestoreAsync();
+                currentUserId = AuthProvider.GetCurrentUserId();
+                if (currentUserId == null) onlyMine = false;
+            }
+
+            filtersRestored = true;
+            await LoadPageAsync();
+            StateHasChanged();
+            return;
+        }
+
+        bool mapVisible = showFilters && useLocation;
+        try
+        {
+            if (mapVisible && !mapInitialized)
+            {
+                mapInitialized = true;
+                selfRef ??= DotNetObjectReference.Create(this);
+                await JS.InvokeVoidAsync("ttotMap.initFilterPicker", MapId, selfRef,
+                    pinLat ?? DefaultLat, pinLng ?? DefaultLng, radiusKm, HasPin);
+            }
+            else if (!mapVisible && mapInitialized)
+            {
+                mapInitialized = false;
+                await JS.InvokeVoidAsync("ttotMap.dispose", MapId);
+            }
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    private ItemQuery BuildQuery()
+    {
+        DateOnly today = DateOnly.FromDateTime(DateTime.Today);
+        DateOnly? from = datePreset switch
+        {
+            "today" => today,
+            "week" => today.AddDays(-7),
+            "month" => today.AddDays(-30),
+            "year" => today.AddYears(-1),
+            "custom" => dateFrom,
+            _ => null
+        };
+        DateOnly? to = datePreset == "custom" ? dateTo : null;
+
+        bool distanceOn = useLocation && HasPin;
+
+        return new ItemQuery
+        {
+            Page = currentPage,
+            PageSize = PageSize,
+            Search = string.IsNullOrWhiteSpace(searchText) ? null : searchText.Trim(),
+            DateFrom = from,
+            DateTo = to,
+            CategoryId = categoryId == 0 ? null : categoryId,
+            UploaderId = onlyMine ? currentUserId : selectedUser?.Id,
+            NearLat = HasPin ? pinLat : null,
+            NearLng = HasPin ? pinLng : null,
+            RadiusKm = distanceOn ? radiusKm : null,
+            Sort = sortBy == "closest" && !HasPin ? "newest" : sortBy
+        };
+    }
+
+    private async Task LoadPageAsync()
+    {
+        await SaveFiltersAsync();
+
+        loadCts?.Cancel();
+        var cts = new CancellationTokenSource();
+        loadCts = cts;
+
+        loading = true;
+        try
+        {
+            ItemPageDto result = await ItemService.GetPageAsync(BuildQuery(), cts.Token);
+            if (cts.IsCancellationRequested) return;
+
+            int lastPage = Math.Max(1, (int)Math.Ceiling(result.TotalCount / (double)PageSize));
+            if (currentPage > lastPage)
+            {
+                currentPage = lastPage;
+                switchingPage = true;
+                await LoadPageAsync();
+                return;
+            }
+
+            if (result.Page != 0 && result.Page != currentPage) return;
+
+            pageData = result;
+            errorMessage = null;
+        }
+        catch (OperationCanceledException) { return; }
         catch (Exception e)
         {
+            if (cts.IsCancellationRequested) return;
             errorMessage = e.Message;
         }
+
+        if (loadCts == cts)
+        {
+            loading = false;
+            switchingPage = false;
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        debounceCts?.Cancel();
+        switchingPage = currentPage != 1;
+        currentPage = 1;
+        await LoadPageAsync();
+    }
+
+    private async Task DebouncedReloadAsync()
+    {
+        debounceCts?.Cancel();
+        var cts = new CancellationTokenSource();
+        debounceCts = cts;
+        try { await Task.Delay(DebounceMs, cts.Token); }
+        catch (TaskCanceledException) { return; }
+
+        switchingPage = currentPage != 1;
+        currentPage = 1;
+        await LoadPageAsync();
+    }
+
+    private async Task GoToPageAsync(int page)
+    {
+        if (page < 1 || page > TotalPages || page == currentPage) return;
+        currentPage = page;
+        switchingPage = true;
+        try { await JS.InvokeVoidAsync("scrollTo", 0, 0); }
+        catch (JSDisconnectedException) { }
+        await LoadPageAsync();
+    }
+
+    private async Task ClearFiltersAsync()
+    {
+        searchText = "";
+        sortBy = "newest";
+        datePreset = "any";
+        dateFrom = dateTo = null;
+        categoryId = 0;
+        userQuery = "";
+        userMatches = null;
+        selectedUser = null;
+        onlyMine = false;
+        useLocation = false;
+        pinLat = pinLng = null;
+        locationMessage = null;
+        await ReloadAsync();
+    }
+
+    private double? DistanceTo(ItemDto item)
+    {
+        if (!HasPin || item.Latitude == null || item.Longitude == null) return null;
+
+        const double R = 6371.0;
+        double lat1 = pinLat!.Value, lng1 = pinLng!.Value;
+        double lat2 = (double)item.Latitude.Value, lng2 = (double)item.Longitude.Value;
+        double dLat = (lat2 - lat1) * Math.PI / 180;
+        double dLng = (lng2 - lng1) * Math.PI / 180;
+        double a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2) +
+                   Math.Cos(lat1 * Math.PI / 180) * Math.Cos(lat2 * Math.PI / 180) *
+                   Math.Sin(dLng / 2) * Math.Sin(dLng / 2);
+        return R * 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
+    }
+
+    private async Task SearchUsersDebouncedAsync()
+    {
+        userSearchCts?.Cancel();
+        if (string.IsNullOrWhiteSpace(userQuery))
+        {
+            userMatches = null;
+            return;
+        }
+
+        var cts = new CancellationTokenSource();
+        userSearchCts = cts;
+        try
+        {
+            await Task.Delay(DebounceMs, cts.Token);
+            List<UploaderDto> found = await ItemService.SearchUploadersAsync(userQuery.Trim(), cts.Token);
+            if (!cts.IsCancellationRequested) userMatches = found;
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception)
+        {
+            if (!cts.IsCancellationRequested) userMatches = new List<UploaderDto>();
+        }
+    }
+
+    private async Task SelectUserAsync(UploaderDto user)
+    {
+        userSearchCts?.Cancel();
+        selectedUser = user;
+        userQuery = "";
+        userMatches = null;
+        await ReloadAsync();
+    }
+
+    private async Task ClearUserAsync()
+    {
+        selectedUser = null;
+        await ReloadAsync();
+    }
+
+    [JSInvokable]
+    public async Task OnMapClicked(double lat, double lng)
+    {
+        await SetPinAsync(lat, lng, fit: false);
+        StateHasChanged();
+    }
+
+    private async Task UseMyLocationAsync()
+    {
+        locationMessage = "finding you...";
+        GeoPoint? pos;
+        try { pos = await JS.InvokeAsync<GeoPoint?>("ttotMap.getUserLocation"); }
+        catch (JSDisconnectedException) { return; }
+
+        if (pos == null)
+        {
+            locationMessage = "couldn't leak yo addy, leak it yourself :)";
+            return;
+        }
+        locationMessage = null;
+        await SetPinAsync(pos.Lat, pos.Lng, fit: true);
+    }
+
+    private async Task SetPinAsync(double lat, double lng, bool fit)
+    {
+        bool firstPin = !HasPin;
+        pinLat = Math.Round(lat, 6);
+        pinLng = Math.Round(lng, 6);
+        if (firstPin && sortBy == "newest") sortBy = "closest";
+        await UpdateMapPinAsync(fit);
+        await ReloadAsync();
+    }
+
+    private async Task OnRadiusChangedAsync()
+    {
+        await UpdateMapPinAsync(fit: true);
+        if (HasPin) await DebouncedReloadAsync();
+    }
+
+    private async Task UpdateMapPinAsync(bool fit)
+    {
+        if (!mapInitialized || !HasPin) return;
+        try { await JS.InvokeVoidAsync("ttotMap.setFilterPin", MapId, pinLat, pinLng, radiusKm, fit); }
+        catch (JSDisconnectedException) { }
+    }
+
+    private List<int?> PageWindow(int totalPages)
+    {
+        var pages = new List<int?>();
+        int start = Math.Max(2, currentPage - 2);
+        int end = Math.Min(totalPages - 1, currentPage + 2);
+
+        pages.Add(1);
+        if (start > 2) pages.Add(null);
+        for (int p = start; p <= end; p++) pages.Add(p);
+        if (end < totalPages - 1) pages.Add(null);
+        if (totalPages > 1) pages.Add(totalPages);
+        return pages;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        loadCts?.Cancel();
+        debounceCts?.Cancel();
+        userSearchCts?.Cancel();
+
+        if (mapInitialized)
+        {
+            try { await JS.InvokeVoidAsync("ttotMap.dispose", MapId); }
+            catch (JSDisconnectedException) { }
+        }
+        selfRef?.Dispose();
     }
 }

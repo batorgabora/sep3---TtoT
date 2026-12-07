@@ -1,4 +1,4 @@
-﻿namespace TtoT_Blazor.Models;
+namespace TtoT_Blazor.Models;
 
 public class ItemDto
 {
@@ -12,4 +12,7 @@ public class ItemDto
     public decimal? Longitude { get; set; }
     public int UploaderId { get; set; }
     public string? UploaderUsername { get; set; }
+    public DateTimeOffset? GoneAt { get; set; }
+
+    public bool IsGone => GoneAt != null;
 }

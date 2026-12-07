@@ -12,4 +12,5 @@ public class ItemDto
     public decimal? Longitude { get; set; }
     public int UploaderId { get; set; }
     public string? UploaderUsername { get; set; }
+    public DateTimeOffset? GoneAt { get; set; }
 }

@@ -8,11 +8,56 @@ package ttot;
 
 service ItemService {
   rpc GetAllItems (GetAllItemsRequest) returns (ItemList);
+  rpc GetItemsPage (GetItemsPageRequest) returns (ItemPage);
+  rpc GetItemById (GetItemByIdRequest) returns (ItemMessage);
+  rpc SearchUploaders (SearchUploadersRequest) returns (UploaderList);
+  rpc SetItemGone (SetItemGoneRequest) returns (ItemMessage);
+  rpc DeleteItem (DeleteItemRequest) returns (DeleteItemReply);
   rpc CreateItem (CreateItemRequest) returns (ItemMessage);
   rpc UpdateItem (UpdateItemRequest) returns (ItemMessage);
 }
 
 message GetAllItemsRequest {
+}
+
+message GetItemsPageRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+  string search = 3;
+  string date_from = 4;
+  string date_to = 5;
+  int32 category_id = 6;
+  int32 uploader_id = 7;
+  reserved 8;
+  bool has_near = 9;
+  double near_lat = 10;
+  double near_lng = 11;
+  double radius_km = 12;
+  string sort = 13;
+}
+
+message ItemPage {
+  repeated ItemMessage items = 1;
+  int32 total_count = 2;
+}
+
+message GetItemByIdRequest {
+  int32 id = 1;
+}
+
+message SearchUploadersRequest {
+  string query = 1;
+  int32 limit = 2;
+}
+
+message UploaderMessage {
+  int32 id = 1;
+  string username = 2;
+  int32 item_count = 3;
+}
+
+message UploaderList {
+  repeated UploaderMessage uploaders = 1;
 }
 
 message CreateItemRequest {
@@ -45,6 +90,20 @@ message ItemMessage {
   double latitude = 7;
   double longitude = 8;
   int32 uploader_id = 9;
+  string gone_at = 10;
+  string uploader_username = 11;
+}
+
+message SetItemGoneRequest {
+  int32 id = 1;
+  bool gone = 2;
+}
+
+message DeleteItemRequest {
+  int32 id = 1;
+}
+
+message DeleteItemReply {
 }
 
 message ItemList {

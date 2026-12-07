@@ -19,4 +19,16 @@ public class SelectedItemState
         ItemName = itemName;
         Changed?.Invoke();
     }
+
+    public void Clear()
+    {
+        if (ItemId == null)
+        {
+            return;
+        }
+
+        ItemId = null;
+        ItemName = null;
+        Changed?.Invoke();
+    }
 }

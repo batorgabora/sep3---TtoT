@@ -1,0 +1,29 @@
+@if (Visible)
+{
+    <div class="confirm-backdrop" @onclick="CancelAsync">
+        <div class="confirm-dialog" role="dialog" aria-modal="true" @onclick:stopPropagation="true">
+            <h4>@Title</h4>
+            <p>@Message</p>
+            <div class="confirm-actions">
+                <button class="btn-quiet" @onclick="CancelAsync" disabled="@Busy">@CancelText</button>
+                <button class="btn-danger" @onclick="ConfirmAsync" disabled="@Busy">@(Busy ? BusyText : ConfirmText)</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public string Title { get; set; } = "are you sure?";
+    [Parameter] public string Message { get; set; } = "";
+    [Parameter] public string ConfirmText { get; set; } = "yes";
+    [Parameter] public string BusyText { get; set; } = "working...";
+    [Parameter] public string CancelText { get; set; } = "cancel";
+    [Parameter] public EventCallback OnConfirm { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private Task ConfirmAsync() => OnConfirm.InvokeAsync();
+
+    private Task CancelAsync() => Busy ? Task.CompletedTask : OnCancel.InvokeAsync();
+}

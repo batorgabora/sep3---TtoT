@@ -1,4 +1,4 @@
-﻿@page "/"
+@page "/"
 @page "/map"
 @using TtoT_Blazor.Models
 @using TtoT_Blazor.Services
@@ -38,6 +38,7 @@
                 .Select(i => new
                 {
                     id = i.Id,
+                    gone = i.IsGone,
                     name = i.Name,
                     location = i.Location,
                     category = Categories.NameOf(i.CategoryId),
