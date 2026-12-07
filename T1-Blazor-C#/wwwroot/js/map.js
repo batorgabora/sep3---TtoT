@@ -97,7 +97,6 @@ window.ttotMap = {
         return this.goneIcon;
     },
 
-    addMarkers: function (elementId, items) {
     addMarkers: function (elementId, items, dotnetRef) {
         const map = this.maps[elementId];
         if (!map) return;
@@ -107,55 +106,39 @@ window.ttotMap = {
             const info = document.createElement('div');
             const title = document.createElement('strong');
             title.textContent = it.name;
-            popup.appendChild(title);
-            if (it.category) popup.appendChild(document.createTextNode(' · ' + it.category));
+            info.appendChild(title);
+            if (it.category) info.appendChild(document.createTextNode(' · ' + it.category));
             if (it.gone) {
                 const tag = document.createElement('span');
                 tag.className = 'map-popup-gone';
                 tag.textContent = 'gone';
-                popup.appendChild(document.createTextNode(' '));
-                popup.appendChild(tag);
+                info.appendChild(document.createTextNode(' '));
+                info.appendChild(tag);
             }
-            info.appendChild(title);
-            if (it.category) info.appendChild(document.createTextNode(' · ' + it.category));
             if (it.location) {
                 info.appendChild(document.createElement('br'));
                 info.appendChild(document.createTextNode(it.location));
             }
-
+            
             const pin = L.circleMarker([it.lat, it.lng], {
                 radius: 8,
                 weight: 2,
-                color: '#141615',
-                fillColor: '#e8dcc4',
+                color: it.gone ? '#7a2424' : '#141615',
+                fillColor: it.gone ? '#c94a4a' : '#e8dcc4',
                 fillOpacity: 1
             }).addTo(map);
-
-            // small info box on hover
+            
             pin.bindTooltip(info, { direction: 'top', offset: [0, -8], opacity: 1 });
-
-            // a bit bigger while hovered
+            
             pin.on('mouseover', function () { pin.setRadius(10); });
             pin.on('mouseout', function () { pin.setRadius(8); });
-
-            // click opens the item's details page
-            if (dotnetRef) {
+            
+            if (dotnetRef && it.id != null) {
                 pin.on('click', function () {
                     dotnetRef.invokeMethodAsync('OnPinClicked', it.id);
                 });
             }
-            if (it.id != null) {
-                const link = document.createElement('a');
-                link.className = 'map-popup-btn';
-                link.href = 'items/' + encodeURIComponent(it.id);
-                link.textContent = 'view item';
-                popup.appendChild(document.createElement('br'));
-                popup.appendChild(link);
-            }
 
-            const markerOptions = it.gone ? { icon: window.ttotMap.getGoneIcon() } : {};
-            const marker = L.marker([it.lat, it.lng], markerOptions).addTo(map).bindPopup(popup);
-            marker.on('mouseover', function () { marker.openPopup(); });
             points.push([it.lat, it.lng]);
         });
 
