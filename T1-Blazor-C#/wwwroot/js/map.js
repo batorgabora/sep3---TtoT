@@ -98,12 +98,13 @@ window.ttotMap = {
     },
 
     addMarkers: function (elementId, items) {
+    addMarkers: function (elementId, items, dotnetRef) {
         const map = this.maps[elementId];
         if (!map) return;
         const points = [];
 
         items.forEach(function (it) {
-            const popup = document.createElement('div');
+            const info = document.createElement('div');
             const title = document.createElement('strong');
             title.textContent = it.name;
             popup.appendChild(title);
@@ -115,9 +116,33 @@ window.ttotMap = {
                 popup.appendChild(document.createTextNode(' '));
                 popup.appendChild(tag);
             }
+            info.appendChild(title);
+            if (it.category) info.appendChild(document.createTextNode(' · ' + it.category));
             if (it.location) {
-                popup.appendChild(document.createElement('br'));
-                popup.appendChild(document.createTextNode(it.location));
+                info.appendChild(document.createElement('br'));
+                info.appendChild(document.createTextNode(it.location));
+            }
+
+            const pin = L.circleMarker([it.lat, it.lng], {
+                radius: 8,
+                weight: 2,
+                color: '#141615',
+                fillColor: '#e8dcc4',
+                fillOpacity: 1
+            }).addTo(map);
+
+            // small info box on hover
+            pin.bindTooltip(info, { direction: 'top', offset: [0, -8], opacity: 1 });
+
+            // a bit bigger while hovered
+            pin.on('mouseover', function () { pin.setRadius(10); });
+            pin.on('mouseout', function () { pin.setRadius(8); });
+
+            // click opens the item's details page
+            if (dotnetRef) {
+                pin.on('click', function () {
+                    dotnetRef.invokeMethodAsync('OnPinClicked', it.id);
+                });
             }
             if (it.id != null) {
                 const link = document.createElement('a');
