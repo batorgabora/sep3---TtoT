@@ -11,8 +11,6 @@ import java.util.List;
 
 public interface ItemRepository extends JpaRepository<Item, Integer>
 {
-  List<Item> findAllByOrderByIdAsc();
-
   @Query("SELECT i FROM Item i WHERE i.goneAt IS NULL OR i.goneAt > :cutoff ORDER BY i.id ASC")
   List<Item> findAllVisible(@Param("cutoff") Instant cutoff);
 }
