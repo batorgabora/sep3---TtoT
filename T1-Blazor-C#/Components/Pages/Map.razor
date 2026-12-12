@@ -1,5 +1,5 @@
 @page "/"
-@page "/map"
+@page "/la mapa"
 @using TtoT_Blazor.Models
 @using TtoT_Blazor.Services
 @implements IAsyncDisposable
@@ -8,16 +8,36 @@
 @inject NavigationManager NavigationManager
 
 <!-- same as other pages but displays the linked map instead -->
-<PageTitle>map</PageTitle>
-<h3>la mapa</h3>
+<PageTitle>la mapa</PageTitle>
+
+<!-- these styles only exist while this page is open, so other pages keep their normal padding -->
+<HeadContent>
+    <style>
+        /* drop the page padding so the map can fill the whole right side */
+        article.content {
+            padding: 0 !important;
+        }
+
+        /* full width, and full height minus the top bar (3.5rem) */
+        #ttot-map {
+            width: 100%;
+            height: calc(100vh - 3.5rem);
+        }
+
+        .map-error {
+            margin: 0;
+            padding: 0.6rem 1rem;
+        }
+    </style>
+</HeadContent>
 
 @if (errorMessage != null)
 {
-    <p class="validation-message">@errorMessage</p>
+    <p class="validation-message map-error">@errorMessage</p>
 }
 
 <!-- leaflet draws the map into this div, map.js finds it by its id -->
-<div id="ttot-map" class="ttot-map-dark" style="height: 75vh; width: 90%;"></div>
+<div id="ttot-map" class="ttot-map-dark"></div>
 
 @code {
     // the id of the div above, map.js keeps the map under this name
@@ -77,7 +97,7 @@
         await CenterOnUserAsync(locationTask);
     }
 
-    // if we got the user's location, put the "you" dot there and zoom in on it
+    // if we got the user's location, put the pigeon there and zoom in on it
     private async Task CenterOnUserAsync(Task<GeoPoint?> locationTask)
     {
         try
