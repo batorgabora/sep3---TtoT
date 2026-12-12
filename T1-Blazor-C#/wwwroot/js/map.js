@@ -1,8 +1,12 @@
 //ngl, pasted this bad boy from stack overflow but it js connects to leaflet
 
+// every leaflet map on the site goes through this object. c# calls these functions with
+// js.invokevoidasync("ttotmap.<name>", ...) and each map is kept by the id of its <div>
 window.ttotMap = {
+    // the live leaflet maps, keyed by the id of the div they sit in
     maps: {},
 
+    // adds the openstreetmap background tiles to a map
     addTiles: function (map) {
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
@@ -10,6 +14,7 @@ window.ttotMap = {
         }).addTo(map);
     },
 
+    // plain map with nothing on it yet (the big map page uses this, then adds the pins)
     init: function (elementId, lat, lng, zoom) {
         this.dispose(elementId);
 
@@ -19,6 +24,7 @@ window.ttotMap = {
         this.maps[elementId] = map;
     },
 
+    // small map on the item page: one pin at the item, zoomed in, no scroll zoom so the page still scrolls
     initItem: function (elementId, lat, lng) {
         this.dispose(elementId);
 
@@ -38,6 +44,7 @@ window.ttotMap = {
         this.maps[elementId] = map;
     },
 
+    // map for picking a spot (report and edit pages). clicking only works after enablepicker
     initPicker: function (elementId, lat, lng, zoom) {
         this.dispose(elementId);
 
@@ -50,14 +57,39 @@ window.ttotMap = {
         this.maps[elementId] = map;
     },
 
+    // turns clicking on: every click moves the pin and sends the new coordinates to c# (onmapclicked)
     enablePicker: function (elementId, dotnetRef, startLat, startLng) {
         const map = this.maps[elementId];
         if (!map) return;
-        let marker = null;
+        const self = this;
 
         // optional: start with the pin already placed (used by the edit page)
         if (startLat != null && startLng != null) {
-            marker = L.circleMarker([startLat, startLng], {
+            this.setPickerPin(elementId, startLat, startLng);
+        }
+
+        map.on('click', function (e) {
+            self.setPickerPin(elementId, e.latlng.lat, e.latlng.lng);
+            dotnetRef.invokeMethodAsync('OnMapClicked', e.latlng.lat, e.latlng.lng);
+        });
+    },
+
+    // the one pin on each picker map, so it can be moved from c# as well as by clicking
+    pickerPins: {},
+
+    // puts the picker pin at lat/lng, or moves it if it's already there.
+    // with a zoom it also moves the view there (used when the report page gets the user's location)
+    setPickerPin: function (elementId, lat, lng, zoom) {
+        const map = this.maps[elementId];
+        if (!map) return;
+
+        const ll = [lat, lng];
+        const pin = this.pickerPins[elementId];
+
+        if (pin) {
+            pin.setLatLng(ll);
+        } else {
+            this.pickerPins[elementId] = L.circleMarker(ll, {
                 radius: 8,
                 weight: 2,
                 color: '#141615',
@@ -66,20 +98,10 @@ window.ttotMap = {
             }).addTo(map);
         }
 
-        map.on('click', function (e) {
-            if (marker) marker.setLatLng(e.latlng);
-            else marker = L.circleMarker(e.latlng, {
-                radius: 8,
-                weight: 2,
-                color: '#141615',
-                fillColor: '#e8dcc4',
-                fillOpacity: 1
-            }).addTo(map);
-
-            dotnetRef.invokeMethodAsync('OnMapClicked', e.latlng.lat, e.latlng.lng);
-        });
+        if (zoom != null) map.setView(ll, zoom);
     },
 
+    // red teardrop icon for gone items. nothing uses it right now (gone pins are red circles), kept just in case
     goneIcon: null,
     getGoneIcon: function () {
         if (!this.goneIcon) {
@@ -97,12 +119,15 @@ window.ttotMap = {
         return this.goneIcon;
     },
 
+    // big map: one pin per item (beige = available, red = gone), name/category/location on hover,
+    // click opens the item page through c# (onpinclicked). zooms out so every pin fits
     addMarkers: function (elementId, items, dotnetRef) {
         const map = this.maps[elementId];
         if (!map) return;
         const points = [];
 
         items.forEach(function (it) {
+            // the hover box, built with text nodes so item names can't inject html
             const info = document.createElement('div');
             const title = document.createElement('strong');
             title.textContent = it.name;
@@ -119,7 +144,7 @@ window.ttotMap = {
                 info.appendChild(document.createElement('br'));
                 info.appendChild(document.createTextNode(it.location));
             }
-            
+
             const pin = L.circleMarker([it.lat, it.lng], {
                 radius: 8,
                 weight: 2,
@@ -127,12 +152,13 @@ window.ttotMap = {
                 fillColor: it.gone ? '#c94a4a' : '#e8dcc4',
                 fillOpacity: 1
             }).addTo(map);
-            
+
             pin.bindTooltip(info, { direction: 'top', offset: [0, -8], opacity: 1 });
-            
+
+            // pin grows a bit on hover
             pin.on('mouseover', function () { pin.setRadius(10); });
             pin.on('mouseout', function () { pin.setRadius(8); });
-            
+
             if (dotnetRef && it.id != null) {
                 pin.on('click', function () {
                     dotnetRef.invokeMethodAsync('OnPinClicked', it.id);
@@ -145,8 +171,38 @@ window.ttotMap = {
         if (points.length > 0) map.fitBounds(points, { padding: [30, 30], maxZoom: 15 });
     },
 
+    // "you are here" dot on the big map, colours flipped from the item pins so it doesn't look like an item
+    userMarkers: {},
+
+    // puts (or moves) the "you" dot and centres the map on it at the given zoom
+    showUser: function (elementId, lat, lng, zoom) {
+        const map = this.maps[elementId];
+        if (!map) return;
+
+        const ll = [lat, lng];
+        const existing = this.userMarkers[elementId];
+
+        if (existing) {
+            existing.setLatLng(ll);
+        } else {
+            const dot = L.circleMarker(ll, {
+                radius: 6,
+                weight: 3,
+                color: '#e8dcc4',
+                fillColor: '#141615',
+                fillOpacity: 1
+            }).addTo(map);
+            dot.bindTooltip('you', { direction: 'top', offset: [0, -6], opacity: 1 });
+            this.userMarkers[elementId] = dot;
+        }
+
+        map.setView(ll, zoom);
+    },
+
+    // the pin and radius circle on the items page filter map
     filterLayers: {},
 
+    // map in the items page filters: clicking sends the spot to c#, which then calls setfilterpin
     initFilterPicker: function (elementId, dotnetRef, lat, lng, radiusKm, hasPin) {
         this.dispose(elementId);
         if (!document.getElementById(elementId)) return;
@@ -163,13 +219,14 @@ window.ttotMap = {
         });
     },
 
+    // draws (or moves) the filter pin with a circle showing the radius; fit = zoom so the whole circle shows
     setFilterPin: function (elementId, lat, lng, radiusKm, fit) {
         const map = this.maps[elementId];
         const layers = this.filterLayers[elementId];
         if (!map || !layers) return;
 
         const ll = [lat, lng];
-        const radius = radiusKm * 1000;
+        const radius = radiusKm * 1000; // leaflet wants metres
 
         if (layers.circle) {
             layers.circle.setLatLng(ll);
@@ -198,6 +255,9 @@ window.ttotMap = {
         if (fit) map.fitBounds(layers.circle.getBounds(), { padding: [20, 20] });
     },
 
+    // asks the browser where the user is. resolves to { lat, lng }, or null if they say no,
+    // there's no gps, or it takes longer than 10 seconds. a position up to a minute old is fine.
+    // browsers only allow this on https or localhost
     getUserLocation: function () {
         return new Promise(function (resolve) {
             if (!navigator.geolocation) { resolve(null); return; }
@@ -209,11 +269,15 @@ window.ttotMap = {
         });
     },
 
+    // removes a map and everything we stored for it. pages call this when they close,
+    // and every init function calls it first so the same div never gets two maps
     dispose: function (elementId) {
         if (this.maps[elementId]) {
             this.maps[elementId].remove();
             delete this.maps[elementId];
         }
         delete this.filterLayers[elementId];
+        delete this.userMarkers[elementId];
+        delete this.pickerPins[elementId];
     }
 };

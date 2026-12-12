@@ -21,11 +21,11 @@
         <input type="text" class="filter-search" placeholder="search items..."
                @bind="searchText" @bind:event="oninput" @bind:after="DebouncedReloadAsync" />
 
-        <select class="filter-select" @bind="sortBy" @bind:after="ReloadAsync">
+        <select class="filter-select" @bind="sortBy" @bind:after="OnSortChangedAsync">
             <option value="newest">newest first</option>
             <option value="oldest">oldest first</option>
             <option value="name">name a-z</option>
-            <option value="closest" disabled="@(!HasPin)">@(HasPin ? "closest first" : "closest first (set location)")</option>
+            <option value="closest">closest first</option>
         </select>
 
         <button class="filter-toggle @(showFilters ? "open" : "")" @onclick="ToggleFiltersAsync">
@@ -187,6 +187,7 @@ else
                     {
                         <span> · @item.Location</span>
                     }
+                    <span style="color: var(--text-subtle)"> · @Categories.NameOf(item.CategoryId)</span>
                     <span style="color: var(--text-subtle)"> · @item.UploadDate.ToString("yyyy-MM-dd")</span>
                     <span style="color: var(--text-subtle)"> · by @(item.UploaderUsername ?? $"user #{item.UploaderId}")</span>
                     @if (distance != null)
@@ -605,6 +606,34 @@ else
     {
         await SetPinAsync(lat, lng, fit: false);
         StateHasChanged();
+    }
+    
+    // picking "closest first" without a location asks the browser for it.
+    // if that doesn't work, open the filters with the map so they can click where they are
+    private async Task OnSortChangedAsync()
+    {
+        if (sortBy == "closest" && !HasPin)
+        {
+            locationMessage = "finding you...";
+            GeoPoint? pos;
+            try { pos = await JS.InvokeAsync<GeoPoint?>("ttotMap.getUserLocation"); }
+            catch (JSDisconnectedException) { return; }
+
+            if (pos != null)
+            {
+                // sets the pin and reloads the list sorted by distance
+                locationMessage = null;
+                await SetPinAsync(pos.Lat, pos.Lng, fit: true);
+                return;
+            }
+
+            // no location: show the map, a click on it sets the pin and sorts the list
+            showFilters = true;
+            useLocation = true;
+            locationMessage = "couldn't get your location, click the map instead";
+        }
+
+        await ReloadAsync();
     }
 
     private async Task UseMyLocationAsync()
