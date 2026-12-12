@@ -2,10 +2,13 @@
 @page "/la mapa"
 @using TtoT_Blazor.Models
 @using TtoT_Blazor.Services
+@using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 @inject IItemService ItemService
 @inject NavigationManager NavigationManager
+@inject ProtectedLocalStorage Storage
+@inject SimpleAuthProvider AuthProvider
 
 <!-- same as other pages but displays the linked map instead -->
 <PageTitle>la mapa</PageTitle>
@@ -18,10 +21,29 @@
             padding: 0 !important;
         }
 
+        /* holds the map and the filter note on top of it */
+        .map-wrap {
+            position: relative;
+        }
+
         /* full width, and full height minus the top bar (3.5rem) */
         #ttot-map {
             width: 100%;
             height: calc(100vh - 3.5rem);
+        }
+
+        /* "3 items · books & media · change filters" in the top right corner of the map */
+        .map-filter-note {
+            position: absolute;
+            top: 0.75rem;
+            right: 0.75rem;
+            z-index: 1000;
+            max-width: calc(100% - 6rem);
+            padding: 0.35rem 0.7rem;
+            background: var(--bg);
+            color: var(--text-main);
+            border: 1px solid var(--border-subtle);
+            font-size: 0.9em;
         }
 
         .map-error {
@@ -36,14 +58,31 @@
     <p class="validation-message map-error">@errorMessage</p>
 }
 
-<!-- leaflet draws the map into this div, map.js finds it by its id -->
-<div id="ttot-map" class="ttot-map-dark"></div>
+<div class="map-wrap">
+    <!-- leaflet draws the map into this div, map.js finds it by its id -->
+    <div id="ttot-map" class="ttot-map-dark"></div>
+
+    @if (filterNote != null)
+    {
+        <!-- so people know the map only shows what the items page filters let through -->
+        <div class="map-filter-note">
+            @shownCount @(shownCount == 1 ? "item" : "items") · @filterNote · <a href="/items">change filters</a>
+        </div>
+    }
+</div>
 
 @code {
-    // the id of the div above, map.js keeps the map under this name
+    // the id of the map div above, map.js keeps the map under this name
     private const string MapId = "ttot-map";
 
+    // t2 gives at most 100 items per page, so the map asks page by page
+    private const int MapPageSize = 100;
+
     private string? errorMessage;
+
+    // what the filters are, as text for the note, null when nothing is filtered
+    private string? filterNote;
+    private int shownCount;
 
     // lets map.js call back into this page when a pin is clicked
     private DotNetObjectReference<Map>? selfRef;
@@ -64,8 +103,19 @@
 
         try
         {
-            // every visible item from t2 (gone ones too, for 3 days)
-            List<ItemDto> items = await ItemService.GetAllAsync();
+            // the same filters the items page saved last time
+            SavedItemFilters filters = await LoadFiltersAsync();
+
+            // "only my items" needs to know who's logged in
+            int? userId = null;
+            if (filters.OnlyMine)
+            {
+                await AuthProvider.RestoreAsync();
+                userId = AuthProvider.GetCurrentUserId();
+            }
+
+            filterNote = filters.Describe(userId != null);
+            List<ItemDto> items = await LoadItemsAsync(filters, userId);
 
             // only items with coordinates get a pin, and only what the pin needs is sent to js
             var pins = items
@@ -82,10 +132,12 @@
                 })
                 .ToList();
 
+            shownCount = pins.Count;
             selfRef = DotNetObjectReference.Create(this);
 
             // draws the pins and zooms out so they all fit
             await JS.InvokeVoidAsync("ttotMap.addMarkers", MapId, pins, selfRef);
+            StateHasChanged();
         }
         catch (JSDisconnectedException) { } // user left the page or the connection dropped
         catch (Exception e)
@@ -97,7 +149,38 @@
         await CenterOnUserAsync(locationTask);
     }
 
-    // if we got the user's location, put the pigeon there and zoom in on it
+    // reads the saved filters; no saved filters (or unreadable ones) means no filtering
+    private async Task<SavedItemFilters> LoadFiltersAsync()
+    {
+        try
+        {
+            ProtectedBrowserStorageResult<SavedItemFilters> result =
+                await Storage.GetAsync<SavedItemFilters>(SavedItemFilters.StorageKey);
+            if (result.Success && result.Value != null) return result.Value;
+        }
+        catch (JSDisconnectedException) { throw; }
+        catch (Exception) { }
+
+        return new SavedItemFilters();
+    }
+
+    // no filters: everything in one go like before. filters: the filtered list from t2, page by page
+    private async Task<List<ItemDto>> LoadItemsAsync(SavedItemFilters filters, int? userId)
+    {
+        if (filterNote == null) return await ItemService.GetAllAsync();
+
+        var all = new List<ItemDto>();
+        for (int page = 1; ; page++)
+        {
+            ItemPageDto result = await ItemService.GetPageAsync(filters.ToQuery(page, MapPageSize, userId));
+            all.AddRange(result.Items);
+            if (result.Items.Count == 0 || all.Count >= result.TotalCount) break;
+        }
+        return all;
+    }
+
+    // if we got the user's location, put the pigeon there. without filters the map also zooms in on it,
+    // with filters it stays zoomed out on the filtered pins so you can see what's left
     private async Task CenterOnUserAsync(Task<GeoPoint?> locationTask)
     {
         try
@@ -105,7 +188,8 @@
             GeoPoint? pos = await locationTask;
             if (pos == null) return; // said no or no gps: keep the view that fits all the pins
 
-            await JS.InvokeVoidAsync("ttotMap.showUser", MapId, pos.Lat, pos.Lng, 14);
+            int? zoom = filterNote == null ? 14 : null;
+            await JS.InvokeVoidAsync("ttotMap.showUser", MapId, pos.Lat, pos.Lng, zoom);
         }
         catch (JSDisconnectedException) { }
         catch (Exception) { } // location is a bonus, never break the map over it

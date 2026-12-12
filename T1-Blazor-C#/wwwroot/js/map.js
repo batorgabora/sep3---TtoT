@@ -188,7 +188,7 @@ window.ttotMap = {
         return this.pigeonIcon;
     },
 
-    // puts (or moves) the pigeon and centres the map on it at the given zoom
+    // puts (or moves) the pigeon. with a zoom it also centres the map on it, without one the view stays put
     showUser: function (elementId, lat, lng, zoom) {
         const map = this.maps[elementId];
         if (!map) return;
