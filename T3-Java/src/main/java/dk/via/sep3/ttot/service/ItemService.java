@@ -73,11 +73,6 @@ public class ItemService
     return itemSearchRepository.searchUploaders(query, Math.min(50, Math.max(1, limit)), goneCutoff());
   }
 
-  public List<Item> getAll()
-  {
-    return itemRepository.findAllByOrderByIdAsc();
-  }
-
   public Optional<Item> getById(int id)
   {
     return itemRepository.findById(id);

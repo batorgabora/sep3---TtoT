@@ -18,13 +18,9 @@ public class StartupInfo
   @EventListener(ApplicationReadyEvent.class)
   public void printLinks()
   {
-    String httpPort = environment.getProperty("local.server.port",
-        environment.getProperty("server.port", "8080"));
     String grpcPort = environment.getProperty("spring.grpc.server.port", "9090");
 
     System.out.println();
-    System.out.println("Swagger:   http://localhost:" + httpPort + "/swagger-ui/index.html");
-    System.out.println("OpenAPI: http://localhost:" + httpPort + "/v3/api-docs");
     System.out.println("gRPC:  localhost:" + grpcPort);
     System.out.println();
   }
