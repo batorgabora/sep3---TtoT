@@ -171,10 +171,24 @@ window.ttotMap = {
         if (points.length > 0) map.fitBounds(points, { padding: [30, 30], maxZoom: 15 });
     },
 
-    // "you are here" dot on the big map, colours flipped from the item pins so it doesn't look like an item
+    // the "you are here" pigeon on the big map, one per map
     userMarkers: {},
 
-    // puts (or moves) the "you" dot and centres the map on it at the given zoom
+    // the pigeon picture, made once and reused. the file is bigger than it's shown so it stays sharp
+    pigeonIcon: null,
+    getPigeonIcon: function () {
+        if (!this.pigeonIcon) {
+            this.pigeonIcon = L.icon({
+                iconUrl: 'resources/pigeon.png',
+                iconSize: [60, 38],      // how big it shows on the map
+                iconAnchor: [21, 37],    // the spot that sits on your location: its feet
+                tooltipAnchor: [9, -36]  // the "you" label goes above its head
+            });
+        }
+        return this.pigeonIcon;
+    },
+
+    // puts (or moves) the pigeon. with a zoom it also centres the map on it, without one the view stays put
     showUser: function (elementId, lat, lng, zoom) {
         const map = this.maps[elementId];
         if (!map) return;
@@ -185,18 +199,12 @@ window.ttotMap = {
         if (existing) {
             existing.setLatLng(ll);
         } else {
-            const dot = L.circleMarker(ll, {
-                radius: 6,
-                weight: 3,
-                color: '#e8dcc4',
-                fillColor: '#141615',
-                fillOpacity: 1
-            }).addTo(map);
-            dot.bindTooltip('you', { direction: 'top', offset: [0, -6], opacity: 1 });
-            this.userMarkers[elementId] = dot;
+            const pigeon = L.marker(ll, { icon: this.getPigeonIcon(), keyboard: false }).addTo(map);
+            pigeon.bindTooltip('you', { direction: 'top', opacity: 1 });
+            this.userMarkers[elementId] = pigeon;
         }
 
-        map.setView(ll, zoom);
+        if (zoom != null) map.setView(ll, zoom);
     },
 
     // the pin and radius circle on the items page filter map
