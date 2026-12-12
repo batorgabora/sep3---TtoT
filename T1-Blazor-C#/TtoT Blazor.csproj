@@ -13,6 +13,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Folder Include="wwwroot\resources\categories\" />
     <Folder Include="wwwroot\resources\team\" />
   </ItemGroup>
 

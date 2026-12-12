@@ -49,6 +49,7 @@
             <input id="location" type="text" @bind="item.Location" placeholder="horsens, by the station"/>
         </div>
 
+        <!-- the pin starts where the user is (if they allow it), a click moves it -->
         <div class="form-row">
             <label> clickidy clack:</label>
             <div id="report-map" class="map-picker ttot-map-dark"></div>
@@ -80,15 +81,22 @@
 </div>
 
 @code {
+    // the id of the map div above, map.js keeps the map under this name
+    private const string MapId = "report-map";
+
     [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
 
     private CreateItemDto item = new();
     private string? errorMessage;
     private bool isLoggedIn;
 
+    // lets map.js call back into this page when the map is clicked
     private DotNetObjectReference<ReportItem>? selfRef;
     private bool mapReady;
     private bool pickerOn;
+
+    // what map.js getuserlocation sends back
+    private class GeoPoint { public double Lat { get; set; } public double Lng { get; set; } }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -103,18 +111,48 @@
     {
         if (firstRender)
         {
-            await JS.InvokeVoidAsync("ttotMap.initPicker", "report-map", 55.861, 9.850, 13);
+            // start on horsens until we know where the user is
+            await JS.InvokeVoidAsync("ttotMap.initPicker", MapId, 55.861, 9.850, 13);
             mapReady = true;
         }
 
+        // clicking only turns on once we know they're logged in (login can be restored a bit after the first render)
         if (mapReady && isLoggedIn && !pickerOn)
         {
             pickerOn = true;
             selfRef = DotNetObjectReference.Create(this);
-            await JS.InvokeVoidAsync("ttotMap.enablePicker", "report-map", selfRef);
+            await JS.InvokeVoidAsync("ttotMap.enablePicker", MapId, selfRef);
+        }
+
+        if (firstRender)
+        {
+            await UseUserLocationAsync();
         }
     }
 
+    // fills in the user's location as the default coordinates and puts the pin there
+    private async Task UseUserLocationAsync()
+    {
+        try
+        {
+            GeoPoint? pos = await JS.InvokeAsync<GeoPoint?>("ttotMap.getUserLocation");
+            if (pos == null) return; // said no or no gps: they click the map like before
+
+            // they already clicked or typed a spot while we waited, don't overwrite it
+            if (item.Latitude != null || item.Longitude != null) return;
+
+            item.Latitude = (decimal)Math.Round(pos.Lat, 6);
+            item.Longitude = (decimal)Math.Round(pos.Lng, 6);
+
+            // move the pin and zoom in to street level
+            await JS.InvokeVoidAsync("ttotMap.setPickerPin", MapId, pos.Lat, pos.Lng, 16);
+            StateHasChanged();
+        }
+        catch (JSDisconnectedException) { } // user left the page
+        catch (Exception) { } // location is a bonus, the form works without it
+    }
+
+    // called from map.js on every map click, rounded to 6 decimals (about 10 cm)
     [JSInvokable]
     public void OnMapClicked(double lat, double lng)
     {
@@ -155,6 +193,7 @@
             return;
         }
 
+        // t2 ignores this and takes the uploader from the login token anyway
         item.UploaderId = userId;
 
         try
@@ -175,9 +214,10 @@
         }
     }
 
+    // clean up the leaflet map when leaving the page
     public async ValueTask DisposeAsync()
     {
-        try { await JS.InvokeVoidAsync("ttotMap.dispose", "report-map"); }
+        try { await JS.InvokeVoidAsync("ttotMap.dispose", MapId); }
         catch (JSDisconnectedException) { }
         selfRef?.Dispose();
     }

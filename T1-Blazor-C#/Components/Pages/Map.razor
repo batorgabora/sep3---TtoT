@@ -16,23 +16,38 @@
     <p class="validation-message">@errorMessage</p>
 }
 
+<!-- leaflet draws the map into this div, map.js finds it by its id -->
 <div id="ttot-map" class="ttot-map-dark" style="height: 75vh; width: 90%;"></div>
 
 @code {
+    // the id of the div above, map.js keeps the map under this name
+    private const string MapId = "ttot-map";
+
     private string? errorMessage;
+
+    // lets map.js call back into this page when a pin is clicked
     private DotNetObjectReference<Map>? selfRef;
 
+    // what map.js getuserlocation sends back
+    private class GeoPoint { public double Lat { get; set; } public double Lng { get; set; } }
+
+    // the map can only be made after the div exists, so this runs after the first render
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
 
-        //set it to our horsens hoods, can be modified later
-        await JS.InvokeVoidAsync("ttotMap.init", "ttot-map", 55.861, 9.850, 13);
+        //start in our horsens hoods, then move to the user if they share their location
+        await JS.InvokeVoidAsync("ttotMap.init", MapId, 55.861, 9.850, 13);
+
+        // ask right away so the browser prompt shows up while the pins are loading
+        Task<GeoPoint?> locationTask = JS.InvokeAsync<GeoPoint?>("ttotMap.getUserLocation").AsTask();
 
         try
         {
+            // every visible item from t2 (gone ones too, for 3 days)
             List<ItemDto> items = await ItemService.GetAllAsync();
 
+            // only items with coordinates get a pin, and only what the pin needs is sent to js
             var pins = items
                 .Where(i => i.Latitude != null && i.Longitude != null)
                 .Select(i => new
@@ -48,25 +63,45 @@
                 .ToList();
 
             selfRef = DotNetObjectReference.Create(this);
-            await JS.InvokeVoidAsync("ttotMap.addMarkers", "ttot-map", pins, selfRef);
+
+            // draws the pins and zooms out so they all fit
+            await JS.InvokeVoidAsync("ttotMap.addMarkers", MapId, pins, selfRef);
         }
-        catch (JSDisconnectedException) { }
+        catch (JSDisconnectedException) { } // user left the page or the connection dropped
         catch (Exception e)
         {
             errorMessage = e.Message;
             StateHasChanged();
         }
+
+        await CenterOnUserAsync(locationTask);
     }
 
+    // if we got the user's location, put the "you" dot there and zoom in on it
+    private async Task CenterOnUserAsync(Task<GeoPoint?> locationTask)
+    {
+        try
+        {
+            GeoPoint? pos = await locationTask;
+            if (pos == null) return; // said no or no gps: keep the view that fits all the pins
+
+            await JS.InvokeVoidAsync("ttotMap.showUser", MapId, pos.Lat, pos.Lng, 14);
+        }
+        catch (JSDisconnectedException) { }
+        catch (Exception) { } // location is a bonus, never break the map over it
+    }
+
+    // called from map.js when a pin is clicked, opens that item's page
     [JSInvokable]
     public void OnPinClicked(int id)
     {
         NavigationManager.NavigateTo($"/items/{id}");
     }
 
+    // clean up the leaflet map when leaving the page, otherwise the next visit finds an old map in the div
     public async ValueTask DisposeAsync()
     {
-        try { await JS.InvokeVoidAsync("ttotMap.dispose", "ttot-map"); }
+        try { await JS.InvokeVoidAsync("ttotMap.dispose", MapId); }
         catch (JSDisconnectedException) { }
         catch (InvalidOperationException) { }
         selfRef?.Dispose();

@@ -56,37 +56,47 @@ else
     }
 
     <div class="item-detail-layout">
-        <dl class="item-details">
-            <dt>description</dt>
-            <dd class="item-description">@(string.IsNullOrWhiteSpace(item.Description) ? "no description" : item.Description)</dd>
+        <div class="item-info">
 
-            <dt>category</dt>
-            <dd>@Categories.NameOf(item.CategoryId)</dd>
+            <dl class="item-details">
+                <dt>description</dt>
+                <dd class="item-description">@(string.IsNullOrWhiteSpace(item.Description) ? "no description" : item.Description)</dd>
 
-            <dt>uploaded</dt>
-            <dd>@item.UploadDate.ToString("yyyy-MM-dd")</dd>
+                <dt>category</dt>
+                <dd>@Categories.NameOf(item.CategoryId)</dd>
 
-            <dt>location</dt>
-            <dd>@(string.IsNullOrWhiteSpace(item.Location) ? "unknown" : item.Location)</dd>
+                <dt>uploaded</dt>
+                <dd>@item.UploadDate.ToString("yyyy-MM-dd")</dd>
 
-            <dt>coordinates</dt>
-            <dd>
-                @if (item.Latitude is decimal lat && item.Longitude is decimal lon)
-                {
-                    <span>@FormatCoord(lat), @FormatCoord(lon)</span>
-                }
-                else
-                {
-                    <span>not set</span>
-                }
-            </dd>
+                <dt>location</dt>
+                <dd>@(string.IsNullOrWhiteSpace(item.Location) ? "unknown" : item.Location)</dd>
 
-            <dt>uploader</dt>
-            <dd>@(string.IsNullOrWhiteSpace(item.UploaderUsername) ? $"user #{item.UploaderId}" : item.UploaderUsername)</dd>
+                <dt>coordinates</dt>
+                <dd>
+                    @if (item.Latitude is decimal lat && item.Longitude is decimal lon)
+                    {
+                        <span>@FormatCoord(lat), @FormatCoord(lon)</span>
+                    }
+                    else
+                    {
+                        <span>not set</span>
+                    }
+                </dd>
 
-            <dt>item id</dt>
-            <dd>@item.Id</dd>
-        </dl>
+                <dt>uploader</dt>
+                <dd>@(string.IsNullOrWhiteSpace(item.UploaderUsername) ? $"user #{item.UploaderId}" : item.UploaderUsername)</dd>
+
+                <dt>item id</dt>
+                <dd>@item.Id</dd>
+            </dl>
+            
+            @if (Categories.PictureOf(item.CategoryId) is string picture)
+            {
+                <!-- category picture, hides itself if the file isn't there yet -->
+                <img class="category-picture" src="@picture" alt="@Categories.NameOf(item.CategoryId)"
+                     onerror="this.style.display='none'" />
+            }
+        </div>
 
         <aside class="item-map">
             @if (item.Latitude is decimal mapLat && item.Longitude is decimal mapLon)
@@ -112,7 +122,7 @@ else
                OnCancel="() => showDeleteConfirm = false" />
 
 @code {
-    private string DeleteMessage => $"u double sure cuh? yo precious {item?.Name} gon be gone";
+    private string DeleteMessage => $"u double quadruple sure? your precious {item?.Name} gon be gone";
 
     private const string MapElementId = "item-map";
 

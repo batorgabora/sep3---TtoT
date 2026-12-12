@@ -1,0 +1,17 @@
+/* left column on the item page: category picture on top, details below */
+.item-info {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    min-width: 0;
+}
+
+/* fits any picture into a box up to 220px tall without stretching it */
+.category-picture {
+    display: block;
+    max-width: 100%;
+    max-height: 220px;
+    object-fit: contain;
+    align-self: flex-start;
+    border-radius: 8px;
+}
