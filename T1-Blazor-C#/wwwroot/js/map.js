@@ -204,7 +204,7 @@ window.ttotMap = {
             this.userMarkers[elementId] = pigeon;
         }
 
-        map.setView(ll, zoom);
+        if (zoom != null) map.setView(ll, zoom);
     },
 
     // the pin and radius circle on the items page filter map
