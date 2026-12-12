@@ -1,0 +1,301 @@
+/* items page: search, sort, filters, the list and paging, plus the "gone" look on the item page and map.
+   buttons, checkboxes and the radius slider are left as browser defaults on purpose,
+   same as "report item" and the rest of the site.
+   this file loads after app.css and also cancels the old filter styles in there,
+   so it works even if those are still in app.css */
+
+:root {
+    --gone-red: #e0a3a3;
+}
+
+body.light-mode {
+    --gone-red: #8a2c2c;
+}
+
+/* ---------- search, sort and filter row ---------- */
+
+.filter-bar {
+    margin: 1rem 0 1.25rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    align-items: center;
+}
+
+.filter-row .filter-search {
+    flex: 1 1 16rem;
+}
+
+/* text fields, dropdowns and dates look the same as the ones in forms.css */
+.filter-search,
+.filter-select,
+.filter-bar input[type=date] {
+    padding: 0.45rem 0.6rem;
+    background-color: transparent;
+    color: var(--text-main);
+    border: 1px solid var(--border-subtle);
+    border-radius: 2px;
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 1rem;
+    color-scheme: dark;
+    outline: none;
+    transition: border-color 0.15s;
+}
+
+.filter-search:focus,
+.filter-select:focus,
+.filter-bar input[type=date]:focus {
+    border-color: var(--muted-gold);
+}
+
+.filter-search::placeholder {
+    color: var(--text-muted);
+    opacity: 0.6;
+}
+
+.filter-select option {
+    background-color: var(--bg);
+    color: var(--text-main);
+}
+
+body.light-mode .filter-search,
+body.light-mode .filter-select,
+body.light-mode .filter-bar input[type=date] {
+    color-scheme: light;
+}
+
+/* ---------- buttons: back to the browser default, like "report item" ---------- */
+
+.filter-toggle,
+.filter-clear,
+.page-btn,
+.filter-chip button {
+    min-width: 0;
+    padding: revert;
+    background: revert;
+    color: revert;
+    border: revert;
+    border-radius: 0;
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
+    text-decoration: none;
+    opacity: 1;
+    cursor: revert;
+}
+
+/* no gold border on hover or when the filters are open */
+.filter-toggle:hover,
+.filter-toggle.open,
+.filter-clear:hover,
+.page-btn:hover:not(:disabled),
+.filter-chip button:hover {
+    color: revert;
+    border-color: revert;
+}
+
+/* ---------- filter panel ---------- */
+
+.filter-panel {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 1.25rem 1.5rem;
+    margin-top: 1.25rem;
+    padding: 0;
+    border: none;
+}
+
+.filter-group {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+/* group titles in the same italic as the form labels */
+.filter-group > label:first-child {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 1em;
+    font-style: italic;
+}
+
+/* checkbox lines are normal text, not titles */
+.filter-group > label.filter-check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--text-main);
+    font-style: normal;
+    cursor: pointer;
+}
+
+/* default checkboxes and slider, no gold tint */
+.filter-check input,
+.filter-location-controls input[type=range] {
+    accent-color: auto;
+}
+
+.filter-group-wide {
+    grid-column: 1 / -1;
+}
+
+.filter-daterange {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+/* the picked user: just the name and a default × button */
+.filter-chip {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 0.5rem;
+    padding: 0;
+    border: none;
+}
+
+/* user search results, a plain text list under the search field */
+.user-suggestions {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 1000;
+    max-height: 16rem;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+    background: var(--bg);
+    border: 1px solid var(--border-subtle);
+}
+
+.user-suggestions button {
+    display: block;
+    width: 100%;
+    padding: 0.4rem 0.6rem;
+    text-align: left;
+    background: none;
+    border: none;
+    color: var(--text-main);
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.user-suggestions button:hover {
+    background: none;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.user-suggestions button span,
+.user-suggestions .none {
+    color: var(--text-subtle);
+}
+
+.user-suggestions .none {
+    padding: 0.4rem 0.6rem;
+}
+
+.filter-location-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.8rem;
+}
+
+.filter-location-controls input[type=range] {
+    flex: 1 1 12rem;
+}
+
+.filter-map {
+    width: 100%;
+    height: 320px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 8px;
+    cursor: crosshair;
+}
+
+.filter-group .hint {
+    color: var(--text-subtle);
+    font-size: 0.85em;
+}
+
+/* ---------- list ---------- */
+
+.result-count {
+    margin-bottom: 0.4rem;
+    color: var(--text-subtle);
+    font-size: 0.9em;
+}
+
+.item-list.is-loading {
+    opacity: 0.5;
+    transition: opacity 0.15s;
+}
+
+.loading-dot {
+    color: var(--muted-gold);
+}
+
+.item-list-placeholder .item-row {
+    opacity: 0.25;
+    background: none;
+}
+
+/* ---------- paging ---------- */
+
+.pagination-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 1.75rem 0 1rem;
+}
+
+/* the page you're on: same default button, just bold */
+.page-btn.active {
+    font-weight: bold;
+    cursor: default;
+}
+
+.page-ellipsis {
+    padding: 0 0.2rem;
+    color: var(--text-subtle);
+}
+
+/* ---------- gone: no boxes and no "gone" word, the name and location just turn red ---------- */
+
+.item-list li.is-gone .item-row,
+.item-list li.is-gone .item-row:hover {
+    color: var(--gone-red);
+    background: none;
+    border-left: none;
+}
+
+.gone-tag {
+    display: none;
+}
+
+/* the message on the item page */
+.gone-banner {
+    padding: 0;
+    color: var(--gone-red);
+    background: none;
+    border: none;
+    border-radius: 0;
+}
+
+/* the "gone" word in the map hover box (that box is always dark, so always the light red) */
+.map-popup-gone {
+    color: #e0a3a3;
+}
