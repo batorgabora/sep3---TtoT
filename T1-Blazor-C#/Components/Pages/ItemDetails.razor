@@ -85,9 +85,6 @@ else
 
                 <dt>uploader</dt>
                 <dd>@(string.IsNullOrWhiteSpace(item.UploaderUsername) ? $"user #{item.UploaderId}" : item.UploaderUsername)</dd>
-
-                <dt>item id</dt>
-                <dd>@item.Id</dd>
             </dl>
             
             @if (Categories.PictureOf(item.CategoryId) is string picture)
