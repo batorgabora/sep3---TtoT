@@ -1,0 +1,129 @@
+/* ---------- top: text left, banner right ---------- */
+.home-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 26rem);   /* right column: max 26rem wide */
+    grid-template-areas:
+        "title   banner"
+        "tagline banner"
+        "about   banner";
+    grid-template-rows: auto auto 1fr;
+    column-gap: clamp(1.5rem, 4vw, 4rem);
+    width: 100%;
+}
+
+.home-hero > h1 {
+    grid-area: title;
+    margin-top: 0;
+}
+
+.home-hero > p {
+    grid-area: tagline;
+}
+
+.home-banner {
+    grid-area: banner;
+    align-self: center;     /* vertically centred next to the text */
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 80vh;
+    object-fit: contain;    /* whole png visible, never cropped */
+}
+
+/* ---------- about us ---------- */
+.about {
+    grid-area: about;
+    max-width: none;        /* cancels the old 62rem limit if it's still in app.css */
+    margin-top: 2rem;
+}
+
+.about h2,
+.team h2 {
+    margin-bottom: 1rem;
+}
+
+.about p {
+    line-height: 1.6;
+    color: var(--text-secondary);
+}
+
+/* ---------- team: equal-width cards, equal space around each ---------- */
+.team{
+    padding-bottom: 2rem;
+}
+section.team {
+    width: 100%;
+    max-width: none;
+    margin-top: clamp(2rem, 6vw, 5rem);
+}
+
+.team .team-grid {
+    display: flex;
+    justify-content: space-evenly;
+    align-items: flex-start;
+    gap: 0;
+    width: 100%;
+}
+
+.team .team-card {
+    flex: 0 0 26%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+.team .team-photo {
+    width: 160px;
+    height: 160px;
+    object-fit: cover;
+    border-radius: 50%;
+    border: 1px solid var(--border-subtle);
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.team .team-card h3 {
+    margin: 1rem 0 0.25rem;
+}
+
+.team .team-role {
+    margin: 0 0 0.75rem;
+    color: var(--muted-gold);
+    font-size: 0.9em;
+}
+
+.team .team-glaze {
+    margin: 0;
+    line-height: 1.5;
+    color: var(--text-subtle);
+}
+
+/* ---------- smaller screens: everything stacks ---------- */
+@media (max-width: 900px) {
+    .home-hero {
+        grid-template-columns: 1fr;
+        grid-template-areas:
+            "title"
+            "tagline"
+            "banner"
+            "about";
+        grid-template-rows: auto;
+        row-gap: 1rem;
+    }
+
+    .home-banner {
+        justify-self: center;
+        max-width: 26rem;
+    }
+
+    .team .team-grid {
+        flex-direction: column;
+        align-items: center;
+        gap: 2.5rem;
+    }
+
+    .team .team-card {
+        flex: none;
+        width: min(100%, 26rem);
+    }
+}
