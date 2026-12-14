@@ -33,6 +33,7 @@
 /* ---------- about us ---------- */
 .about {
     grid-area: about;
+    max-width: none;        /* cancels the old 62rem limit if it's still in app.css */
     margin-top: 2rem;
 }
 
@@ -46,27 +47,33 @@
     color: var(--text-secondary);
 }
 
-/* ---------- team: three cards spread across the full width ---------- */
-.team {
+/* ---------- team: equal-width cards, equal space around each ---------- */
+.team{
+    padding-bottom: 2rem;
+}
+section.team {
     width: 100%;
+    max-width: none;
     margin-top: clamp(2rem, 6vw, 5rem);
 }
 
-.team-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 2rem;
+.team .team-grid {
+    display: flex;
+    justify-content: space-evenly;
+    align-items: flex-start;
+    gap: 0;
     width: 100%;
 }
 
-.team-card {
+.team .team-card {
+    flex: 0 0 26%;
     display: flex;
     flex-direction: column;
     align-items: center;
     text-align: center;
 }
 
-.team-photo {
+.team .team-photo {
     width: 160px;
     height: 160px;
     object-fit: cover;
@@ -75,17 +82,17 @@
     background: rgba(255, 255, 255, 0.04);
 }
 
-.team-card h3 {
+.team .team-card h3 {
     margin: 1rem 0 0.25rem;
 }
 
-.team-role {
+.team .team-role {
     margin: 0 0 0.75rem;
     color: var(--muted-gold);
     font-size: 0.9em;
 }
 
-.team-glaze {
+.team .team-glaze {
     margin: 0;
     line-height: 1.5;
     color: var(--text-subtle);
@@ -109,7 +116,14 @@
         max-width: 26rem;
     }
 
-    .team-grid {
-        grid-template-columns: 1fr;
+    .team .team-grid {
+        flex-direction: column;
+        align-items: center;
+        gap: 2.5rem;
+    }
+
+    .team .team-card {
+        flex: none;
+        width: min(100%, 26rem);
     }
 }

@@ -5,11 +5,11 @@
    so it works even if those are still in app.css */
 
 :root {
-    --gone-red: #ea4f4f;
+    --gone-red: #c15555;
 }
 
 body.light-mode {
-    --gone-red: #8a2c2c;
+    --gone-red: #9c2f2f;
 }
 
 /* ---------- search, sort and filter row ---------- */
