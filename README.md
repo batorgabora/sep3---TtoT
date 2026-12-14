@@ -39,6 +39,17 @@ data:R-->L:database
 ```
 
 ```mermaid
+---
+config:
+  radar:
+  themeVariables:
+    cScale0: "#00FF00"
+    cScale1: "#00FFFF"
+    cScale2: "#FF0044"
+    radar:
+      curveOpacity: 0.3
+      axisLabelFontSize: 15
+---
 radar-beta
   title Developers
   axis larp["Larping"], code["Coding"], man["Management"],learn["Learning"], docs["Documenting"]
@@ -50,5 +61,8 @@ radar-beta
   graticule polygon
   max 6
   min 0
+  ticks 6
+  
+  
 ```
 
