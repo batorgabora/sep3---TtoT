@@ -101,24 +101,6 @@ window.ttotMap = {
         if (zoom != null) map.setView(ll, zoom);
     },
 
-    // red teardrop icon for gone items. nothing uses it right now (gone pins are red circles), kept just in case
-    goneIcon: null,
-    getGoneIcon: function () {
-        if (!this.goneIcon) {
-            this.goneIcon = L.divIcon({
-                className: 'ttot-pin-gone',
-                html: '<svg width="25" height="41" viewBox="0 0 25 41" xmlns="http://www.w3.org/2000/svg">'
-                    + '<path d="M12.5 0C5.6 0 0 5.6 0 12.5c0 9.4 12.5 28.5 12.5 28.5S25 21.9 25 12.5C25 5.6 19.4 0 12.5 0z" '
-                    + 'fill="#c94a4a" stroke="#7a2424" stroke-width="1"/>'
-                    + '<circle cx="12.5" cy="12.5" r="4.5" fill="#fbeaea"/></svg>',
-                iconSize: [25, 41],
-                iconAnchor: [12, 41],
-                popupAnchor: [1, -34]
-            });
-        }
-        return this.goneIcon;
-    },
-
     // big map: one pin per item (beige = available, red = gone), name/category/location on hover,
     // click opens the item page through c# (onpinclicked). zooms out so every pin fits
     addMarkers: function (elementId, items, dotnetRef) {

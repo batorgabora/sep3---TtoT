@@ -193,9 +193,6 @@
             return;
         }
 
-        // t2 ignores this and takes the uploader from the login token anyway
-        item.UploaderId = userId;
-
         try
         {
             string? error = await ItemService.CreateAsync(item);

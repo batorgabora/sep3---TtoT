@@ -8,10 +8,6 @@
     --gone-red: #c15555;
 }
 
-body.light-mode {
-    --gone-red: #9c2f2f;
-}
-
 /* ---------- search, sort and filter row ---------- */
 
 .filter-bar {
@@ -61,12 +57,6 @@ body.light-mode {
 .filter-select option {
     background-color: var(--bg);
     color: var(--text-main);
-}
-
-body.light-mode .filter-search,
-body.light-mode .filter-select,
-body.light-mode .filter-bar input[type=date] {
-    color-scheme: light;
 }
 
 /* ---------- buttons: back to the browser default, like "report item" ---------- */
