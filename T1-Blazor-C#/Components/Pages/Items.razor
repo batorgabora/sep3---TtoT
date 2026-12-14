@@ -547,6 +547,7 @@ else
         await ReloadAsync();
     }
 
+    //haversine formula for distanc on a globe
     private double? DistanceTo(ItemDto item)
     {
         if (!HasPin || item.Latitude == null || item.Longitude == null) return null;
