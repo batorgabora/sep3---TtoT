@@ -6,7 +6,7 @@
 # Graph test
 
 ```mermaid
-flowchart 
+flowchart
     A[I am testing] --> B[how this diagramming works]
     B --> C[i dont know what im doing]
     E[saw it in another repo] --> D
@@ -16,7 +16,7 @@ flowchart
 ```
 
 ```mermaid
-architecture-beta 
+architecture-beta
 
 group api(internet)[Trash To Treasure]
 group api1(internet)[Client] in api
@@ -37,3 +37,18 @@ internet:B--T:code
 data:R-->L:database
 
 ```
+
+```mermaid
+radar-beta
+  title Developers
+  axis larp["Larping"], code["Coding"], man["Management"],learn["Learning"], docs["Documenting"]
+
+  curve vic["Victor"]{3, 4, 2, 5, 4}
+  curve mar["Martin"]{5, 2, 5, 2, 5}
+  curve bat["Bator"]{4, 5, 3, 5, 3}
+
+  graticule polygon
+  max 6
+  min 0
+```
+
