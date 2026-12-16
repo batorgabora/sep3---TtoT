@@ -7,6 +7,10 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "TtoT Blazor", "T1-Blazor-C#
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "TtoT Logic Server", "T2-Logic-C#\TtoT Logic Server.csproj", "{AFDFE502-FED7-496D-846F-F8FF781916AB}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "TtoT Blazor Tests", "T1-Blazor-C#\Tests\TtoT Blazor Tests.csproj", "{6C1F7A2E-3B5D-4E8A-9F10-2A4B6C8D0E11}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "TtoT Logic Server Tests", "T2-Logic-C#\Tests\TtoT Logic Server Tests.csproj", "{7D2A8B3F-4C6E-4F9B-8A21-3B5C7D9E1F22}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -21,6 +25,14 @@ Global
 		{AFDFE502-FED7-496D-846F-F8FF781916AB}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{AFDFE502-FED7-496D-846F-F8FF781916AB}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{AFDFE502-FED7-496D-846F-F8FF781916AB}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6C1F7A2E-3B5D-4E8A-9F10-2A4B6C8D0E11}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6C1F7A2E-3B5D-4E8A-9F10-2A4B6C8D0E11}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6C1F7A2E-3B5D-4E8A-9F10-2A4B6C8D0E11}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6C1F7A2E-3B5D-4E8A-9F10-2A4B6C8D0E11}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7D2A8B3F-4C6E-4F9B-8A21-3B5C7D9E1F22}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7D2A8B3F-4C6E-4F9B-8A21-3B5C7D9E1F22}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7D2A8B3F-4C6E-4F9B-8A21-3B5C7D9E1F22}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7D2A8B3F-4C6E-4F9B-8A21-3B5C7D9E1F22}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
