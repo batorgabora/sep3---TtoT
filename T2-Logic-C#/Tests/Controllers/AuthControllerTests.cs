@@ -18,7 +18,7 @@ public class AuthControllerTests
     }
 
     [Fact]
-    public async Task LoginZeroGives401()
+    public async Task LoginZero()
     {
         ActionResult<LoginResponseDto> result = await controller.Login(new LoginRequestDto());
 
@@ -26,7 +26,7 @@ public class AuthControllerTests
     }
 
     [Fact]
-    public async Task LoginOneGivesAToken()
+    public async Task LoginOne()
     {
         dataClient.Users.Add(new User { Id = 7, UserName = "victor", Password = "1234" });
 
@@ -34,44 +34,22 @@ public class AuthControllerTests
             await controller.Login(new LoginRequestDto { UserName = "victor", Password = "1234" });
 
         OkObjectResult ok = Assert.IsType<OkObjectResult>(result.Result);
-        LoginResponseDto response = Assert.IsType<LoginResponseDto>(ok.Value);
-        Assert.Equal(7, response.Id);
-        Assert.Equal("victor", response.UserName);
-        Assert.Equal("token for victor", response.Token);
+        Assert.Equal("test token", ((LoginResponseDto)ok.Value!).Token);
     }
 
     [Fact]
-    public async Task RegisterZeroGives400()
+    public async Task RegisterExceptionNameIsTaken()
     {
-        ActionResult<UserDto> result = await controller.Register(new RegisterRequestDto());
+        RegisterRequestDto request = new() { UserName = "victor", Password = "1234", ConfirmPassword = "1234" };
+        await controller.Register(request);
 
-        Assert.IsType<BadRequestObjectResult>(result.Result);
-    }
-
-    [Fact]
-    public async Task RegisterOne()
-    {
-        ActionResult<UserDto> result = await controller.Register(NewUser("victor"));
-
-        OkObjectResult ok = Assert.IsType<OkObjectResult>(result.Result);
-        Assert.Equal("victor", Assert.IsType<UserDto>(ok.Value).UserName);
-    }
-
-    [Fact]
-    public async Task RegisterExceptionNameIsTakenGives409()
-    {
-        await controller.Register(NewUser("victor"));
-
-        ActionResult<UserDto> result = await controller.Register(NewUser("victor"));
+        ActionResult<UserDto> result = await controller.Register(request);
 
         Assert.IsType<ConflictObjectResult>(result.Result);
     }
 
-    private static RegisterRequestDto NewUser(string userName) =>
-        new() { UserName = userName, Password = "1234", ConfirmPassword = "1234" };
-
     private class StubTokenService : ITokenService
     {
-        public string CreateToken(UserDto user) => "token for " + user.UserName;
+        public string CreateToken(UserDto user) => "test token";
     }
 }

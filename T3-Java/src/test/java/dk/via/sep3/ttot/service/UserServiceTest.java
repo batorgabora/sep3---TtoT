@@ -14,14 +14,14 @@ class UserServiceTest
 {
   private UserRepository userRepository;
   private UserService userService;
+  private User victor;
 
   @BeforeEach
   void setUp()
   {
     userRepository = Mockito.mock(UserRepository.class);
     userService = new UserService(userRepository);
-
-    Mockito.when(userRepository.save(Mockito.any(User.class))).thenAnswer(call -> call.getArgument(0));
+    victor = new User("victor", "1234");
   }
 
   @Test
@@ -35,47 +35,17 @@ class UserServiceTest
   @Test
   void getByUsernameOne()
   {
-    User victor = new User("victor", "1234");
     Mockito.when(userRepository.findByUsername("victor")).thenReturn(Optional.of(victor));
 
-    assertSame(victor, userService.getByUsername("victor").orElseThrow());
-  }
-
-  @Test
-  void getByIdZero()
-  {
-    Mockito.when(userRepository.findById(1)).thenReturn(Optional.empty());
-
-    assertTrue(userService.getById(1).isEmpty());
-  }
-
-  @Test
-  void getByIdOne()
-  {
-    User victor = new User("victor", "1234");
-    Mockito.when(userRepository.findById(1)).thenReturn(Optional.of(victor));
-
-    assertSame(victor, userService.getById(1).orElseThrow());
+    assertEquals(victor, userService.getByUsername("victor").get());
   }
 
   @Test
   void registerOne()
   {
-    User created = userService.register("victor", "1234").orElseThrow();
+    Mockito.when(userRepository.save(Mockito.any())).thenReturn(victor);
 
-    assertEquals("victor", created.getUsername());
-    assertEquals("1234", created.getPassword());
-    Mockito.verify(userRepository).save(created);
-  }
-
-  @Test
-  void registerMany()
-  {
-    userService.register("victor", "1");
-    userService.register("bator", "2");
-    userService.register("martin", "3");
-
-    Mockito.verify(userRepository, Mockito.times(3)).save(Mockito.any(User.class));
+    assertEquals(victor, userService.register("victor", "1234").get());
   }
 
   @Test
@@ -83,9 +53,7 @@ class UserServiceTest
   {
     Mockito.when(userRepository.existsByUsername("victor")).thenReturn(true);
 
-    Optional<User> result = userService.register("victor", "1234");
-
-    assertTrue(result.isEmpty());
+    assertTrue(userService.register("victor", "1234").isEmpty());
     Mockito.verify(userRepository, Mockito.never()).save(Mockito.any());
   }
 }

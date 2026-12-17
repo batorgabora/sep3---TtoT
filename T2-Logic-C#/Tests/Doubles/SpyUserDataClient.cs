@@ -7,23 +7,13 @@ public class SpyUserDataClient : IUserDataClient
 {
     public List<User> Users { get; } = new();
 
-    public bool WasCalled { get; private set; }
+    public Task<User?> GetByUserNameAsync(string userName) =>
+        Task.FromResult(Users.FirstOrDefault(u => u.UserName == userName));
 
-    public Task<User?> GetByUserNameAsync(string userName)
-    {
-        WasCalled = true;
-        return Task.FromResult(Users.FirstOrDefault(u => u.UserName == userName));
-    }
-
-    public Task<User?> GetByIdAsync(int id)
-    {
-        WasCalled = true;
-        return Task.FromResult(Users.FirstOrDefault(u => u.Id == id));
-    }
+    public Task<User?> GetByIdAsync(int id) => Task.FromResult(Users.FirstOrDefault(u => u.Id == id));
 
     public Task<User?> CreateAsync(string userName, string password)
     {
-        WasCalled = true;
         if (Users.Any(u => u.UserName == userName))
         {
             return Task.FromResult<User?>(null);
